@@ -14,6 +14,11 @@ npm run db:seed             # idempotent; aborts if the data isn't what the audi
 npm run dev                 # http://localhost:3000/health
 ```
 
+- `GET /health` returns `{"ok":true}` at once and never touches the database. It is the
+  deploy health-check path.
+- `GET /health/db` runs `SELECT 1` with a 2-second timeout and returns
+  `{"ok":true,"db":true|false}` (always 200 while the process is up).
+
 Checks: `npm run typecheck`, `npm test`. The database integration tests skip with a loud
 banner if Postgres is unreachable; set `REQUIRE_DB=1` to make that a failure.
 

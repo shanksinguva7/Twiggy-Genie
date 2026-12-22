@@ -16,8 +16,14 @@ export function createApp({ checkDb, dbCheckTimeoutMs = 2000, trustProxy = 0, ..
   app.set("trust proxy", trustProxy > 0 ? trustProxy : false);
   app.use(express.json({ limit: "100kb" }));
 
-  // Always 200 while the process is up; `db` reports reachability separately.
-  app.get("/health", async (_req, res) => {
+  // Liveness for the deploy health check: never touches the database, so a slow or
+  // down database can't fail the deploy or restart the process.
+  app.get("/health", (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+
+  // Database reachability. Always 200 while the process is up; `db` carries the result.
+  app.get("/health/db", async (_req, res) => {
     const db = await withTimeout(checkDb(), dbCheckTimeoutMs).then(
       (ok) => ok === true,
       () => false,
