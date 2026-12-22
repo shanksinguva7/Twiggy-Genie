@@ -1,0 +1,176 @@
+import { z } from "zod";
+
+// The one profile schema used by every endpoint that accepts profile fields
+// (eval token, register, profile update). Normalisation is pure and tested on its own.
+
+export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+export type Diet = (typeof DIETS)[number];
+
+export const SERVED_CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] as const;
+
+const CITY_ALIASES: Record<string, (typeof SERVED_CITIES)[number]> = {
+  bangalore: "Bengaluru",
+  bombay: "Mumbai",
+  madras: "Chennai",
+  "new delhi": "Delhi",
+};
+
+// Dataset vocabulary (docs/data-audit.md, section b).
+export const KNOWN_ALLERGENS = ["gluten", "dairy", "peanut", "tree_nut", "soy", "egg", "shellfish"] as const;
+
+const ALLERGEN_ALIASES: Record<string, string> = {
+  groundnut: "peanut",
+  moongphali: "peanut",
+  nuts: "tree_nut",
+  cashew: "tree_nut",
+  almond: "tree_nut",
+  kaju: "tree_nut",
+  badam: "tree_nut",
+  milk: "dairy",
+  prawn: "shellfish",
+  shrimp: "shellfish",
+  wheat: "gluten",
+  soya: "soy",
+};
+
+export const MAX_ALLERGENS = 20;
+export const MAX_ALLERGEN_LENGTH = 40;
+export const MAX_BUDGET_RUPEES = 1_000_000;
+// PLAN.md: a missing budget means ₹500. It's only ever a warning, so null is stored
+// and readers apply this default.
+export const DEFAULT_BUDGET_PAISE = 50_000;
+
+export type NormalisedCity = { city: string; served: boolean };
+
+// Served cities and aliases map to the canonical name. Any other plausible place name is
+// kept as typed (trimmed) and marked not served, per PLAN.md. Returns null for junk.
+export function normaliseCity(input: string): NormalisedCity | null {
+  const typed = input.trim().replace(/\s+/g, " ");
+  const key = typed.toLowerCase();
+  const served = SERVED_CITIES.find((c) => c.toLowerCase() === key) ?? CITY_ALIASES[key];
+  if (served) return { city: served, served: true };
+  if (typed.length === 0 || typed.length > 60 || !/^\p{L}[\p{L} .'-]*$/u.test(typed)) return null;
+  return { city: typed, served: false };
+}
+
+export const isServedCity = (city: string) => (SERVED_CITIES as readonly string[]).includes(city);
+
+const toCanonical = (token: string): string => {
+  const lookup = (t: string) =>
+    (KNOWN_ALLERGENS as readonly string[]).includes(t) ? t : ALLERGEN_ALIASES[t];
+  // Plurals: drop "es" or "s" only when what remains is a known allergen or alias.
+  const candidates = [token, token.endsWith("es") ? token.slice(0, -2) : "", token.endsWith("s") ? token.slice(0, -1) : ""];
+  for (const c of candidates) {
+    const hit = c && lookup(c);
+    if (hit) return hit;
+  }
+  return token;
+};
+
+// Unknown values are kept, but reduced to a harmless snake_case token, because these
+// strings will later be shown to the model.
+export function normaliseAllergen(raw: string): string {
+  const token = raw
+    .toLowerCase()
+    .trim()
+    .replace(/[\s-]+/g, "_")
+    .replace(/[^a-z0-9_]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return toCanonical(token).slice(0, MAX_ALLERGEN_LENGTH).replace(/_+$/, "");
+}
+
+export function normaliseAllergens(raw: readonly string[]): string[] {
+  return [...new Set(raw.map(normaliseAllergen).filter((a) => a.length > 0))];
+}
+
+// Rupees as a number or numeric string, positive, at most 2 decimals. Returns paise.
+export function parseBudgetRupees(raw: number | string): number | null {
+  const text = typeof raw === "number" ? (Number.isFinite(raw) ? String(raw) : "") : raw.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const rupees = Number(text);
+  if (!(rupees > 0) || rupees > MAX_BUDGET_RUPEES) return null;
+  return Math.round(rupees * 100);
+}
+
+// ---------- Zod schemas ----------
+
+const dietSchema = z.enum(DIETS, { error: `must be one of: ${DIETS.join(", ")}` });
+
+const citySchema = z.string({ error: "must be a string" }).transform((value, ctx) => {
+  const result = normaliseCity(value);
+  if (!result) {
+    ctx.addIssue({
+      code: "custom",
+      message: `must be a city name (letters, spaces, . ' -, at most 60 characters). Served cities: ${SERVED_CITIES.join(", ")}`,
+    });
+    return z.NEVER;
+  }
+  return result.city;
+});
+
+const allergensSchema = z
+  .array(z.string({ error: "each allergen must be a string" }), { error: "must be an array of strings" })
+  .max(MAX_ALLERGENS, `at most ${MAX_ALLERGENS} items`)
+  .transform(normaliseAllergens);
+
+// undefined = not given, null = no budget (clears it on update).
+const budgetSchema = z
+  .union([z.number(), z.string(), z.null()], { error: "must be a positive number of rupees" })
+  .transform((value, ctx) => {
+    if (value === null) return null;
+    const paise = parseBudgetRupees(value);
+    if (paise === null) {
+      ctx.addIssue({
+        code: "custom",
+        message: `must be a positive number of rupees with at most 2 decimals (max ${MAX_BUDGET_RUPEES})`,
+      });
+      return z.NEVER;
+    }
+    return paise;
+  });
+
+export const profileFields = {
+  diet: dietSchema,
+  city: citySchema,
+  allergens: allergensSchema.default([]),
+  budget: budgetSchema.optional(),
+};
+
+// Full profile: eval token and register. Unknown keys (e.g. user_id) are stripped.
+export const ProfileInput = z.object(profileFields);
+
+// Partial update: any subset, but at least one field.
+export const ProfilePatch = z
+  .object({
+    diet: dietSchema.optional(),
+    city: citySchema.optional(),
+    allergens: allergensSchema.optional(),
+    budget: budgetSchema.optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), {
+    message: "give at least one of: diet, city, allergens, budget",
+  });
+
+export type ProfileValues = { diet: Diet; city: string; allergens: string[]; budgetPaise: number | null };
+
+export function toProfileValues(p: z.output<typeof ProfileInput>): ProfileValues {
+  return { diet: p.diet, city: p.city, allergens: p.allergens, budgetPaise: p.budget ?? null };
+}
+
+export function profileResponse(u: ProfileValues) {
+  const rupees = (paise: number) => paise / 100;
+  return {
+    diet: u.diet,
+    allergens: u.allergens,
+    city: u.city,
+    city_served: isServedCity(u.city),
+    budget: u.budgetPaise === null ? null : rupees(u.budgetPaise),
+    effective_budget: rupees(u.budgetPaise ?? DEFAULT_BUDGET_PAISE),
+  };
+}
+
+// "city: must be …; budget: must be …" for a 400 message.
+export function describeIssues(error: z.ZodError): string {
+  return error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ");
+}
