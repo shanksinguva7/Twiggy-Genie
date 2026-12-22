@@ -8,7 +8,9 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "audit:data": "tsx scripts/audit-data.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts"
   },
   "repository": {
     "type": "git",
