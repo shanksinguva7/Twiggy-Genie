@@ -1,0 +1,59 @@
+# Twiggy Genie
+
+Food-ordering commerce API (with an MCP server and the Genie agent to come) on Postgres.
+See `docs/PLAN.md` for the build plan and `docs/data-audit.md` for the dataset audit.
+
+## Local setup
+
+```sh
+npm install
+cp .env.example .env        # then fill in values (never commit .env)
+docker compose up -d        # Postgres 16 on 127.0.0.1:5433, named volume
+npm run db:migrate
+npm run db:seed             # idempotent; aborts if the data isn't what the audit found
+npm run dev                 # http://localhost:3000/health
+```
+
+Checks: `npm run typecheck`, `npm test`. The database integration tests skip with a loud
+banner if Postgres is unreachable; set `REQUIRE_DB=1` to make that a failure.
+
+## Get a test token
+
+```sh
+curl -s -X POST http://localhost:3000/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token":"twg_..."}
+
+curl -s http://localhost:3000/api/me -H 'authorization: Bearer twg_...'
+```
+
+## Decisions
+
+Short list so it can move into ARCHITECTURE.md later.
+
+- **Layout:** one package with `src/` at the root. `web/` and `evals/` will be sibling folders
+  in the same package, and one deploy serves everything (API, `/mcp`, web app).
+- **Ids and money:** dataset ids (R001, D0003) are kept as primary keys; money is integer paise
+  in the database.
+- **Restaurant descriptions:** allowlisted. Only the exact template
+  `<Cuisine> favourites in <City>, cooked fresh.` is kept; anything else is rebuilt from the
+  row and flagged `injection_suspected`. The original is kept only in `description_original`,
+  which no API returns.
+- **Tokens:** `twg_` + 32 random bytes; only the SHA-256 hash is stored. 24 h expiry and
+  `revoked_at` are checked on every lookup. The user id comes only from the token.
+- **Eval tokens:** `POST /api/eval/token` is public by contract, creates a fresh `is_eval` user
+  per call, and is rate limited per IP (600/min, in memory).
+- **Client IP:** `TRUST_PROXY` is the number of proxy hops to trust. 0 (local) ignores
+  `X-Forwarded-For`; set 1 on Railway/Render, or every client shares the proxy's IP and
+  rate-limit bucket.
+- **Profile:** one shared Zod schema for every endpoint.
+  - Diet: exactly `veg|jain|eggetarian|nonveg`.
+  - City: the 6 dataset cities plus aliases; an unknown city is kept and reported
+    `city_served: false`, so search can answer `CITY_NOT_SERVED` later.
+  - Allergens: normalised to the dataset vocabulary where possible. Unknown values are kept
+    as sanitised `[a-z0-9_]` tokens (at most 40 characters, at most 20 items).
+  - Budget: rupees in, paise stored; missing means null, with an effective ₹500
+    (a warning only).
+- **Passwords:** bcryptjs, cost 10, 8 to 72 bytes. Login returns one generic error whether or
+  not the email exists, and a duplicate email at sign-up is a 409.

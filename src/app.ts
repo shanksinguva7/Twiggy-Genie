@@ -1,14 +1,19 @@
 import express, { type Express } from "express";
+import { apiRouter, type ApiDeps } from "./api/routes";
+import { errorHandler, notFoundHandler } from "./http/errors";
 
-export type AppDeps = {
+export type AppDeps = ApiDeps & {
   // Resolves true when the database answers. May reject or hang; the app guards both.
   checkDb: () => Promise<boolean>;
   dbCheckTimeoutMs?: number;
+  // Reverse-proxy hops trusted for req.ip (TRUST_PROXY). 0 ignores X-Forwarded-For.
+  trustProxy?: number;
 };
 
-export function createApp({ checkDb, dbCheckTimeoutMs = 2000 }: AppDeps): Express {
+export function createApp({ checkDb, dbCheckTimeoutMs = 2000, trustProxy = 0, ...apiDeps }: AppDeps): Express {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", trustProxy > 0 ? trustProxy : false);
   app.use(express.json({ limit: "100kb" }));
 
   // Always 200 while the process is up; `db` reports reachability separately.
@@ -20,6 +25,9 @@ export function createApp({ checkDb, dbCheckTimeoutMs = 2000 }: AppDeps): Expres
     res.status(200).json({ ok: true, db });
   });
 
+  app.use("/api", apiRouter(apiDeps));
+  app.use(notFoundHandler);
+  app.use(errorHandler);
   return app;
 }
 

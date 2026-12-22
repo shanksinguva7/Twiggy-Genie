@@ -1,10 +1,10 @@
 import { createApp } from "./app";
 import { loadConfigOrExit } from "./config";
-import { createPool, pingDb } from "./db/client";
+import { createDb, createPool, pingDb } from "./db/client";
 
 const config = loadConfigOrExit();
 const pool = createPool(config.DATABASE_URL);
-const app = createApp({ checkDb: () => pingDb(pool) });
+const app = createApp({ checkDb: () => pingDb(pool), db: createDb(pool), trustProxy: config.TRUST_PROXY });
 
 const server = app.listen(config.PORT, () => {
   console.log(`twiggy-genie listening on http://localhost:${config.PORT}`);
