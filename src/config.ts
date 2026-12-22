@@ -4,17 +4,24 @@ import { z } from "zod";
 // Environment is validated once at startup. Error messages name the variable and the
 // problem but never echo its value, so a malformed DATABASE_URL can't leak a password.
 
-const EnvSchema = z.object({
-  DATABASE_URL: z
-    .string({ error: "is required (see .env.example)" })
-    .min(1, { error: "is required (see .env.example)", abort: true })
-    .refine((v) => /^postgres(ql)?:\/\/.+/.test(v), "must be a postgres:// or postgresql:// URL"),
-  // An empty PORT= line means "use the default", not port 0.
-  PORT: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(65535).default(3000)),
-  // Number of reverse-proxy hops to trust for the client IP. 0 ignores X-Forwarded-For;
-  // 1 behind a single platform proxy (Railway, Render), otherwise every client shares the proxy's IP.
-  TRUST_PROXY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(10).default(0)),
-});
+// An empty PORT= line means "unset", not port 0.
+const Port = z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(65535).optional());
+
+const EnvSchema = z
+  .object({
+    DATABASE_URL: z
+      .string({ error: "is required (see .env.example)" })
+      .min(1, { error: "is required (see .env.example)", abort: true })
+      .refine((v) => /^postgres(ql)?:\/\/.+/.test(v), "must be a postgres:// or postgresql:// URL"),
+    // Listen port: PORT, else WEBSITES_PORT, else 3000. Hosts inject PORT (Azure App Service
+    // sets it in its Node containers); WEBSITES_PORT is Azure's name for the port it routes to.
+    PORT: Port,
+    WEBSITES_PORT: Port,
+    // Number of reverse-proxy hops to trust for the client IP. 0 ignores X-Forwarded-For;
+    // 1 behind a single platform proxy, otherwise every client shares the proxy's IP.
+    TRUST_PROXY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(10).default(0)),
+  })
+  .transform(({ PORT, WEBSITES_PORT, ...rest }) => ({ ...rest, PORT: PORT ?? WEBSITES_PORT ?? 3000 }));
 
 export type Config = z.infer<typeof EnvSchema>;
 

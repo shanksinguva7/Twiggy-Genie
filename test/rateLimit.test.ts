@@ -1,7 +1,7 @@
 import express from "express";
 import { describe, expect, it } from "vitest";
 import { errorHandler } from "../src/http/errors";
-import { rateLimit } from "../src/http/rateLimit";
+import { clientKey, rateLimit } from "../src/http/rateLimit";
 import { startServer } from "./helpers/http";
 
 function appWithLimit(limit: number, windowMs: number, now: () => number) {
@@ -30,5 +30,16 @@ describe("rateLimit", () => {
     } finally {
       await s.close();
     }
+  });
+});
+
+describe("clientKey", () => {
+  it("drops a port from ip:port forms and leaves plain addresses alone", () => {
+    expect(clientKey("203.0.113.5:54321")).toBe("203.0.113.5");
+    expect(clientKey("[2001:db8::1]:443")).toBe("2001:db8::1");
+    expect(clientKey("203.0.113.5")).toBe("203.0.113.5");
+    expect(clientKey("2001:db8::1")).toBe("2001:db8::1");
+    expect(clientKey("::ffff:127.0.0.1")).toBe("::ffff:127.0.0.1");
+    expect(clientKey(undefined)).toBe("unknown");
   });
 });

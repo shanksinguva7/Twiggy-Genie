@@ -13,7 +13,7 @@ export function rateLimit(opts: { limit: number; windowMs: number; now?: () => n
       windowStart = t - (t % windowMs);
       counts = new Map();
     }
-    const key = req.ip ?? "unknown";
+    const key = clientKey(req.ip);
     const used = (counts.get(key) ?? 0) + 1;
     counts.set(key, used);
     res.setHeader("RateLimit-Limit", String(limit));
@@ -24,4 +24,15 @@ export function rateLimit(opts: { limit: number; windowMs: number; now?: () => n
     }
     next();
   };
+}
+
+// Some proxies (Azure App Service among them) write "ip:port" into X-Forwarded-For. Drop the
+// port so one client keeps one bucket across connections instead of a fresh one per socket.
+export function clientKey(ip: string | undefined): string {
+  if (!ip) return "unknown";
+  const v4 = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(ip);
+  if (v4) return v4[1]!;
+  const v6 = /^\[([0-9a-fA-F:.]+)\]:\d+$/.exec(ip);
+  if (v6) return v6[1]!;
+  return ip;
 }

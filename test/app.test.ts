@@ -48,6 +48,13 @@ describe("TRUST_PROXY and the eval-token rate limit", () => {
     expect(statuses).toEqual([503, 503, 429]);
   });
 
+  it("TRUST_PROXY=1 treats ip:port forwarded addresses from one client as one bucket", async () => {
+    const srv = await start({ trustProxy: 1, evalTokenLimit });
+    const statuses = [];
+    for (const port of [1111, 2222, 3333]) statuses.push((await postEvalToken(srv, `198.51.100.8:${port}`)).status);
+    expect(statuses).toEqual([503, 503, 429]);
+  });
+
   it("only /api/eval/token is rate limited", async () => {
     const srv = await start({ evalTokenLimit: { limit: 1, windowMs: 60_000 } });
     for (let i = 0; i < 3; i++) expect((await srv.fetch("/api/me")).status).toBe(503);

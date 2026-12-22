@@ -6,8 +6,9 @@ const config = loadConfigOrExit();
 const pool = createPool(config.DATABASE_URL);
 const app = createApp({ checkDb: () => pingDb(pool), db: createDb(pool), trustProxy: config.TRUST_PROXY });
 
-const server = app.listen(config.PORT, () => {
-  console.log(`twiggy-genie listening on http://localhost:${config.PORT}`);
+// 0.0.0.0 so the host's proxy can reach the process inside a container.
+const server = app.listen(config.PORT, "0.0.0.0", () => {
+  console.log(`twiggy-genie listening on 0.0.0.0:${config.PORT}`);
 });
 
 const shutdown = (signal: string) => {

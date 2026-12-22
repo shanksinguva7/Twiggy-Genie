@@ -38,6 +38,16 @@ describe("loadConfig", () => {
     expect(loadConfig({ DATABASE_URL: "postgres://localhost/db", PORT: "" }).PORT).toBe(3000);
   });
 
+  it("falls back to WEBSITES_PORT when PORT is unset, and prefers PORT when both are set", () => {
+    const url = "postgres://localhost/db";
+    expect(loadConfig({ DATABASE_URL: url, WEBSITES_PORT: "8080" }).PORT).toBe(8080);
+    expect(loadConfig({ DATABASE_URL: url, PORT: "", WEBSITES_PORT: "8080" }).PORT).toBe(8080);
+    expect(loadConfig({ DATABASE_URL: url, PORT: "8181", WEBSITES_PORT: "8080" }).PORT).toBe(8181);
+    expect(loadConfig({ DATABASE_URL: url, WEBSITES_PORT: "" }).PORT).toBe(3000);
+    expect(() => loadConfig({ DATABASE_URL: url, WEBSITES_PORT: "http" })).toThrow(/WEBSITES_PORT/);
+    expect(loadConfig({ DATABASE_URL: url, WEBSITES_PORT: "8080" })).not.toHaveProperty("WEBSITES_PORT");
+  });
+
   it("rejects a non-numeric PORT", () => {
     expect(() => loadConfig({ DATABASE_URL: "postgres://localhost/db", PORT: "abc" })).toThrow(/PORT/);
   });
