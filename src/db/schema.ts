@@ -1,5 +1,17 @@
 import { getTableColumns, sql } from "drizzle-orm";
-import { boolean, check, doublePrecision, index, integer, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  char,
+  check,
+  doublePrecision,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 // Ids are the dataset's own text ids (R001, D0003); tests and graders rely on them.
 // Money is integer paise.
@@ -62,3 +74,40 @@ export const dishes = pgTable(
 
 const { descriptionOriginal: _neverExposed, ...restaurantColumns } = getTableColumns(restaurants);
 export const publicRestaurantColumns = restaurantColumns;
+
+export const diet = pgEnum("diet", ["veg", "jain", "eggetarian", "nonveg"]);
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Stored lowercased and trimmed. Null for eval users, which never log in.
+    email: text("email").unique(),
+    passwordHash: text("password_hash"),
+    diet: diet("diet").notNull(),
+    allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+    // As normalised by src/profile.ts; may be a city we don't serve.
+    city: text("city").notNull(),
+    // Null means "not given"; readers apply DEFAULT_BUDGET_PAISE.
+    budgetPaise: integer("budget_paise"),
+    isEval: boolean("is_eval").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("users_budget_paise_positive", sql`${t.budgetPaise} is null or ${t.budgetPaise} > 0`)],
+);
+
+// Only the SHA-256 hex of a token is stored; the raw token exists only in the response that issued it.
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("api_tokens_user_id_idx").on(t.userId)],
+);
