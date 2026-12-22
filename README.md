@@ -33,6 +33,32 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 curl -s http://localhost:3000/api/me -H 'authorization: Bearer twg_...'
 ```
 
+## Deploy
+
+The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000) on
+`0.0.0.0`, and `npm run start:prod` runs migrations and then the server. The current host is
+Azure App Service (Linux, B1, Always On); full steps are in `docs/deploy-azure.md`.
+
+1. Set a cost alert first (Azure portal → Cost Management → Budgets). B1 bills while the
+   plan exists.
+2. `az login`, then `az account set --subscription <id>`.
+3. Set `DATABASE_URL` in the PowerShell session, masked, so it stays off screen and out of
+   history. Use a connection string with `sslmode=verify-full`.
+
+   ```powershell
+   $s = Read-Host 'DATABASE_URL' -AsSecureString
+   $env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $s).Password
+   Remove-Variable s
+   ```
+
+4. Seed once: `npm run db:migrate` then `npm run db:seed` (the session variable beats
+   `.env`, so these hit that database; don't run `npm test` in this session).
+5. Deploy: `.\scripts\deploy-azure.ps1 -ResourceGroup <rg> -AppName <app> -Region <region>`.
+   The script sets `NODE_ENV=production`, `TRUST_PROXY=1`, `PORT`/`WEBSITES_PORT=8080` and
+   the health-check path `/health`, deploys, and runs the smoke test.
+6. Smoke test any time: `npm run smoke -- https://<app>.azurewebsites.net`.
+7. After the evaluation: `.\scripts\destroy-azure.ps1 -ResourceGroup <rg>`.
+
 ## Decisions
 
 Short list so it can move into ARCHITECTURE.md later.
@@ -50,8 +76,9 @@ Short list so it can move into ARCHITECTURE.md later.
 - **Eval tokens:** `POST /api/eval/token` is public by contract, creates a fresh `is_eval` user
   per call, and is rate limited per IP (600/min, in memory).
 - **Client IP:** `TRUST_PROXY` is the number of proxy hops to trust. 0 (local) ignores
-  `X-Forwarded-For`; set 1 on Railway/Render, or every client shares the proxy's IP and
-  rate-limit bucket.
+  `X-Forwarded-For`; set 1 behind a single host proxy (Azure App Service), or every client
+  shares the proxy's IP and rate-limit bucket. A port in the forwarded address
+  (`ip:port`, which App Service is reported to send) is dropped before keying the rate limit.
 - **Profile:** one shared Zod schema for every endpoint.
   - Diet: exactly `veg|jain|eggetarian|nonveg`.
   - City: the 6 dataset cities plus aliases; an unknown city is kept and reported

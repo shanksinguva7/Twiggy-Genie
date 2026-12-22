@@ -26,7 +26,7 @@ export function rateLimit(opts: { limit: number; windowMs: number; now?: () => n
   };
 }
 
-// Some proxies (Azure App Service among them) write "ip:port" into X-Forwarded-For. Drop the
+// Some proxies (Azure App Service is reported to) write "ip:port" into X-Forwarded-For. Drop the
 // port so one client keeps one bucket across connections instead of a fresh one per socket.
 export function clientKey(ip: string | undefined): string {
   if (!ip) return "unknown";
