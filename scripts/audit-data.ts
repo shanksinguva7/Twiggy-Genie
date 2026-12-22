@@ -8,8 +8,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-declare const __dirname: string;
-
 const ROOT = resolve(__dirname, "..");
 const DATA = join(ROOT, "data");
 const OUT = join(ROOT, "docs", "data-audit.md");
