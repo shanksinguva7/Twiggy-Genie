@@ -11,6 +11,9 @@ const EnvSchema = z.object({
     .refine((v) => /^postgres(ql)?:\/\/.+/.test(v), "must be a postgres:// or postgresql:// URL"),
   // An empty PORT= line means "use the default", not port 0.
   PORT: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(65535).default(3000)),
+  // Number of reverse-proxy hops to trust for the client IP. 0 ignores X-Forwarded-For;
+  // 1 behind a single platform proxy (Railway, Render), otherwise every client shares the proxy's IP.
+  TRUST_PROXY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(10).default(0)),
 });
 
 export type Config = z.infer<typeof EnvSchema>;

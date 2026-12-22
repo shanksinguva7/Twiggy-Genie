@@ -1,4 +1,8 @@
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import * as schema from "./schema";
+
+export type Db = NodePgDatabase<typeof schema>;
 
 export function createPool(databaseUrl: string): Pool {
   const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000, max: 10 });
@@ -7,6 +11,8 @@ export function createPool(databaseUrl: string): Pool {
   pool.on("error", (err) => console.error(`postgres pool error: ${err.message}`));
   return pool;
 }
+
+export const createDb = (pool: Pool): Db => drizzle(pool, { schema });
 
 export async function pingDb(pool: Pool): Promise<boolean> {
   try {

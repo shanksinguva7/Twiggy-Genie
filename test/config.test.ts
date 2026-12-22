@@ -6,7 +6,15 @@ describe("loadConfig", () => {
     expect(loadConfig({ DATABASE_URL: "postgres://u:p@localhost:5433/db" })).toEqual({
       DATABASE_URL: "postgres://u:p@localhost:5433/db",
       PORT: 3000,
+      TRUST_PROXY: 0,
     });
+  });
+
+  it("parses TRUST_PROXY as a hop count and rejects junk", () => {
+    expect(loadConfig({ DATABASE_URL: "postgres://localhost/db", TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+    expect(loadConfig({ DATABASE_URL: "postgres://localhost/db", TRUST_PROXY: "" }).TRUST_PROXY).toBe(0);
+    expect(() => loadConfig({ DATABASE_URL: "postgres://localhost/db", TRUST_PROXY: "true" })).toThrow(/TRUST_PROXY/);
+    expect(() => loadConfig({ DATABASE_URL: "postgres://localhost/db", TRUST_PROXY: "-1" })).toThrow(/TRUST_PROXY/);
   });
 
   it("fails fast with a message naming DATABASE_URL when it is missing", () => {
