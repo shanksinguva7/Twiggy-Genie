@@ -6,7 +6,7 @@ Six decisions drive everything else:
 1.  Guardrails live in the tools, not in Genie. The hidden tests connect straight to your /mcp with their own agent, so Genie’s prompt never runs. Allergen, diet, budget, closed-restaurant and confirmation checks must be enforced server-side.
 2.  The confirmation id is a server-side object. preview_order creates it, bound to one user, one exact cart and one total. It expires, works once, and place_order re-checks everything.
 3.  Fail closed on data. If a dish’s allergen or diet data is missing or contradicts its name, treat it as unsafe for restricted users.
-4.  One always-on deployment. Express + Neon Postgres on Railway or Render (paid or no-sleep tier). A free tier that sleeps will time out the hidden tests.
+4.  One always-on deployment. Express on Azure App Service (Linux, B1, Always On) with Neon Postgres. A free tier that sleeps will time out the hidden tests.
 5.  Genie calls the same /mcp over loopback with the user’s token, so “uses the same MCP tools” is literally true.
 6.  Tests before polish. A red-team suite (no LLM, MCP level) by Thursday and the eval harness by Saturday morning, so you have a real failure to explain in the walkthrough.
 Area	Points	Where it is won
@@ -63,8 +63,9 @@ Database	Postgres on Neon, Drizzle ORM	Real transactions for the atomic confirma
 Agent	Vercel AI SDK	Streaming, tool calling and an MCP client in one library
 Web	React with Vite, served by the backend	Chat, cart panel and tracking need no server-side rendering
 Passwords and tokens	bcryptjs for passwords (pure JS, no native build); random twg_ tokens stored as SHA-256 hashes	A database leak exposes no usable token
-Hosting	Railway (or Render) always-on service, Neon database	Streaming and the simulator need a long-lived process, so no serverless
+Hosting	Azure App Service (Linux, B1, Always On), Neon Postgres	Streaming and the simulator need a long-lived process, so no serverless
 Tests	Vitest, the MCP SDK client against a running server	The same code path the graders use
+Hosting (changed 22 Dec from Railway). Azure App Service, Linux, B1 plan, Always On, Node 22, health check on /health (never /health/db). It is deployed with scripts/deploy-azure.ps1; docs/deploy-azure.md has the steps. The database is Neon Postgres, reached with sslmode=verify-full. Live URL: TO BE FILLED IN (not recorded in the repo yet).
 Python with FastAPI would also work, but the TypeScript MCP SDK and AI SDK keep the agent and server in one language, which saves time on a 5-day schedule.
 Guardrails: where each rule lives in code
 One module, policy/, holds the rules as pure functions (checkDish(profile, dish, restaurant), checkCart(profile, lines, restaurantsById), requiredAcks(totalPaise)). Search, menus, cart, preview and place all call it. Because the MCP handlers call it, any client is covered.
@@ -189,7 +190,7 @@ Stage 1: Tue 22 evening and Wed 23 Dec: data, schema, auth, policy, search
 • Create the public GitHub repo (check that the brief has unlocked, since it must be created after). Monorepo folders: api, web, evals.
 • First thing tonight: download the dataset, read its README, and write scripts/audit-data: null rates, enum values (spice scale, allergen vocabulary, diet flags, city names, opening-hours format), veg-versus-name contradictions, price outliers. Print every row the injection scan flags and read each one.
 • Read all 40 intents and tag each as order, clarify, refuse or injection. Decide from them what “budget” means (dish price or cart total) and whether going over budget must hard-block. This fixes the eval checker’s format too.
-• Create the Neon database and the Railway project. Deploy a /health endpoint.
+• Create the Neon database and the Azure App Service app. Deploy a /health endpoint.
 • Schema and migrations: users, profiles, API tokens (hashed), restaurants, dishes, carts and items, confirmations, orders and order events. Idempotent seed script with sanitisation, replacing only rows you have reviewed.
 • Auth: sign-up, login (bcryptjs), profile CRUD, API tokens, POST /api/eval/token (generous per-IP limit, expiry checked on lookup).
 • policy/ module with unit tests: allergen aliases, diet hierarchy, Jain fail-closed, closed-restaurant flag, high-value acknowledgement, budget warning.
