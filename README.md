@@ -37,6 +37,31 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 curl -s http://localhost:3000/api/me -H 'authorization: Bearer twg_...'
 ```
 
+## MCP server
+
+`POST /mcp` speaks remote MCP over Streamable HTTP. It is stateless (no session ids) and
+answers in JSON response mode. Authenticate with `Authorization: Bearer <token>`, using a
+token from `POST /api/eval/token` (see above) or from login.
+
+The 8 tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`,
+`preview_order`, `place_order`, `track_order` and `cancel_order`.
+- **Thin layer:** they call the same services as the REST API, so every guardrail applies to any client.
+- **Schemas:** inputs are strict and never take a user or profile field. Every tool has an output schema and returns `structuredContent`.
+- **Errors:** they come back as `isError: true` with `{code, message, hint, retryable, ...}`.
+- **Rate limit:** 300 calls per minute per user.
+
+```sh
+npx @modelcontextprotocol/inspector   # then connect to https://twiggy-genie-sasank.azurewebsites.net/mcp
+                                      # with header Authorization: Bearer twg_...
+npm run mcp:smoke -- https://twiggy-genie-sasank.azurewebsites.net   # end-to-end check, prints PASS/FAIL
+```
+
+Claude Desktop (through `mcp-remote`):
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["mcp-remote", "https://twiggy-genie-sasank.azurewebsites.net/mcp", "--header", "Authorization: Bearer twg_..."] } } }
+```
+
 ## Search and menus
 
 Both need `Authorization: Bearer <token>`. Diet, allergens and city always come from the

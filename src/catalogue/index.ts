@@ -41,7 +41,7 @@ export type CatalogueDish = {
   id: string;
   restaurantId: string;
   name: string;
-  vegType: string;
+  vegType: "veg" | "egg" | "nonveg";
   jainFriendly: boolean;
   spiceLevel: number;
   // Missing allergen data fails closed in the policy; it is shown as null, never as [].
@@ -79,7 +79,7 @@ export type DishOut = {
   name: UntrustedText;
   price_rupees: number;
   price_paise: number;
-  veg_type: string;
+  veg_type: CatalogueDish["vegType"];
   jain_friendly: boolean;
   allergens: string[] | null;
   spice_level: number;
