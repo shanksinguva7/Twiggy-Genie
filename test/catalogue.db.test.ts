@@ -35,7 +35,7 @@ beforeAll(async () => {
     reachable =
       (await pingDb(pool)) &&
       (await pool.query("select to_regclass('public.users') as t")).rows[0]?.t !== null &&
-      (await pool.query<{ n: number }>("select count(*)::int as n from restaurants")).rows[0]?.n === 120;
+      (await pool.query<{ n: number }>("select count(*)::int as n from restaurants where id like 'R___'")).rows[0]?.n === 120;
   }
   if (!reachable) {
     const why = url ? "database unreachable, not migrated or not seeded" : "DATABASE_URL not set";

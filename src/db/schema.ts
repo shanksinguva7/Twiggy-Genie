@@ -8,6 +8,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -110,4 +111,32 @@ export const apiTokens = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("api_tokens_user_id_idx").on(t.userId)],
+);
+
+// ---------- commerce ----------
+
+// One cart per user. restaurant_id is set while the cart has lines (carts are single-restaurant).
+export const carts = pgTable("carts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").references(() => restaurants.id, { onDelete: "restrict" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => carts.userId, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull(),
+    // The user's own note for the kitchen; returned as untrusted text.
+    note: text("note"),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.dishId] }), check("cart_items_quantity_range", sql`${t.quantity} between 1 and 10`)],
 );

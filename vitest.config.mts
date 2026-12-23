@@ -7,5 +7,8 @@ export default defineConfig({
     silent: false,
     // Aborts the whole run if DATABASE_URL points at a non-local database.
     globalSetup: ["test/globalSetup.ts"],
+    // Database test files share one local Postgres; running files one at a time keeps
+    // fixture rows and seeded-count checks from overlapping.
+    fileParallelism: false,
   },
 });
