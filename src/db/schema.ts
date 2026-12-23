@@ -169,3 +169,63 @@ export const confirmations = pgTable(
     uniqueIndex("confirmations_one_active_per_user").on(t.userId).where(sql`${t.status} = 'ACTIVE'`),
   ],
 );
+
+// Orders. Status is advanced lazily from placed_at by the simulator (src/services/simulator.ts),
+// so nothing depends on a background worker. ETA parts are fixed at placement.
+export const orderStatus = pgEnum("order_status", ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id, { onDelete: "restrict" }),
+    confirmationId: uuid("confirmation_id")
+      .notNull()
+      .unique()
+      .references(() => confirmations.id, { onDelete: "cascade" }),
+    status: orderStatus("status").notNull().default("PLACED"),
+    totalPaise: integer("total_paise").notNull(),
+    prepMinutes: integer("prep_minutes").notNull(),
+    travelMinutes: integer("travel_minutes").notNull(),
+    etaMinutes: integer("eta_minutes").notNull(),
+    deliverable: boolean("deliverable").notNull(),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [index("orders_user_id_placed_at_idx").on(t.userId, t.placedAt)],
+);
+
+// Name and price as they were at placement.
+export const orderItems = pgTable(
+  "order_items",
+  {
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    unitPricePaise: integer("unit_price_paise").notNull(),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.dishId] })],
+);
+
+// One row per status reached, with its (simulated) time.
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: orderStatus("status").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.status] })],
+);

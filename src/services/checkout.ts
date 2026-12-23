@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { confirmations } from "../db/schema";
+import { and, eq, gt } from "drizzle-orm";
+import { cartItems, carts, confirmations, orderEvents, orderItems, orders } from "../db/schema";
 import type { Ack } from "../policy";
 import { buildCartView, etaOut, loadCartState, loadProfile, lockCart, summariseCart, violationsOut, type CartView } from "./cart";
 import type { ServiceContext } from "./context";
 import { DomainError, errorCodeForViolations } from "./errors";
+import { orderView, type OrderView } from "./orders";
 
 // Preview and confirmation (PLAN "Confirmation"): a server-issued, random, single-use id,
 // bound to the user, the exact cart and its total, valid for 10 minutes.
@@ -63,4 +64,96 @@ export async function previewOrder(ctx: ServiceContext, userId: string): Promise
   });
   if ("error" in outcome) throw outcome.error;
   return outcome.preview;
+}
+
+export type PlaceOrderInput = { confirmationId?: string | null; acknowledgements?: readonly string[] | null };
+export type PlacedOrder = OrderView & { warnings: CartView["warnings"] };
+
+// One transaction, holding the cart lock (so parallel calls serialise):
+//   look up the confirmation -> check owner, state, expiry -> re-check the cart against the
+//   current profile, restaurant and prices -> check acknowledgements -> consume it with one
+//   conditional UPDATE -> create the order -> clear the cart.
+// Any failure throws before the UPDATE commits, so nothing is consumed.
+export async function placeOrder(ctx: ServiceContext, userId: string, input: PlaceOrderInput): Promise<PlacedOrder> {
+  const rawId = (input.confirmationId ?? "").trim();
+  if (!rawId) throw new DomainError("CONFIRMATION_REQUIRED", "A confirmation id from preview_order is required");
+  if (!isWellFormedConfirmationId(rawId)) throw new DomainError("CONFIRMATION_INVALID", "Unknown confirmation id");
+  const acks = new Set(input.acknowledgements ?? []);
+
+  const placed = await ctx.db.transaction(async (tx) => {
+    const now = ctx.clock();
+    await lockCart(tx, userId);
+    const [conf] = await tx.select().from(confirmations).where(eq(confirmations.idHash, hashConfirmationId(rawId))).for("update");
+    // Another user's id is indistinguishable from an unknown one.
+    if (!conf || conf.userId !== userId) throw new DomainError("CONFIRMATION_INVALID", "Unknown confirmation id");
+    if (conf.status === "USED") {
+      const [order] = await tx.select({ id: orders.id }).from(orders).where(eq(orders.confirmationId, conf.id));
+      throw new DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order", { order_id: order?.id ?? null });
+    }
+    if (conf.status !== "ACTIVE") throw new DomainError("CONFIRMATION_STALE", "The cart changed or a newer preview exists since this confirmation");
+    if (conf.expiresAt.getTime() <= now.getTime()) throw new DomainError("CONFIRMATION_EXPIRED", "This confirmation has expired");
+
+    const profile = await loadProfile(tx, userId);
+    const state = await loadCartState(tx, userId);
+    const summary = summariseCart(profile, state);
+    if (state.lines.length === 0 || summary.hash !== conf.cartHash || summary.check.totalPaise !== conf.totalPaise) {
+      throw new DomainError("CONFIRMATION_STALE", "The cart or its prices changed since this confirmation");
+    }
+    if (!summary.check.ok) {
+      const codes = summary.check.violations.map((v) => v.code);
+      throw new DomainError(errorCodeForViolations(codes), `The order can't be placed: ${summary.check.violations.map((v) => v.message).join("; ")}`, {
+        violations: violationsOut(summary.check.violations),
+      });
+    }
+    const missing = summary.check.requiredAcks.filter((a) => !acks.has(a));
+    if (missing.length > 0) {
+      throw new DomainError("ACK_REQUIRED", `Total ₹${summary.check.totalPaise / 100} is above ₹2,000 and needs the user's explicit acknowledgement`, {
+        required_acknowledgements: summary.check.requiredAcks,
+        missing,
+        total_rupees: summary.check.totalPaise / 100,
+      });
+    }
+
+    const consumed = await tx
+      .update(confirmations)
+      .set({ status: "USED", usedAt: now })
+      .where(
+        and(
+          eq(confirmations.id, conf.id),
+          eq(confirmations.status, "ACTIVE"),
+          gt(confirmations.expiresAt, now),
+          eq(confirmations.userId, userId),
+          eq(confirmations.cartHash, summary.hash),
+          eq(confirmations.totalPaise, summary.check.totalPaise),
+        ),
+      )
+      .returning({ id: confirmations.id });
+    if (consumed.length !== 1) throw new DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order", { order_id: null });
+
+    const restaurant = state.restaurant!;
+    const eta = summary.eta;
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        userId,
+        restaurantId: restaurant.id,
+        confirmationId: conf.id,
+        totalPaise: summary.check.totalPaise,
+        prepMinutes: eta?.breakdown.prep ?? Math.max(...state.lines.map((l) => l.dish.prepMinutes)),
+        travelMinutes: eta?.breakdown.travel ?? 0,
+        etaMinutes: eta?.minutes ?? Math.max(...state.lines.map((l) => l.dish.prepMinutes)),
+        deliverable: summary.deliverable,
+        placedAt: now,
+      })
+      .returning();
+    await tx.insert(orderItems).values(
+      state.lines.map((l) => ({ orderId: order!.id, dishId: l.dish.id, name: l.dish.name, unitPricePaise: l.dish.pricePaise, quantity: l.quantity })),
+    );
+    await tx.insert(orderEvents).values({ orderId: order!.id, status: "PLACED", at: now });
+    await tx.delete(cartItems).where(eq(cartItems.userId, userId));
+    await tx.update(carts).set({ restaurantId: null, updatedAt: now }).where(eq(carts.userId, userId));
+    return { order: order!, warnings: summary.warnings };
+  });
+
+  return { ...(await orderView(ctx.db, placed.order)), warnings: placed.warnings };
 }
