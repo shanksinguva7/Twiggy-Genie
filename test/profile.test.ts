@@ -62,6 +62,8 @@ const ALIAS_EXPECTATIONS: ReadonlyArray<[alias: string, allergen: string]> = [
   ["paratha", "gluten"],
   ["pasta", "gluten"],
   ["noodle", "gluten"],
+  ["rava", "gluten"],
+  ["sooji", "gluten"],
   ["soya", "soy"],
   ["soybean", "soy"],
   ["tofu", "soy"],

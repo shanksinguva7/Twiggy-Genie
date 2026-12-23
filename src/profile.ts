@@ -24,7 +24,7 @@ export type KnownAllergen = (typeof KNOWN_ALLERGENS)[number];
 // under. Used for what users type (normaliseAllergen) and for the policy's second-layer
 // dish-name check (src/policy/keywords.ts). Keys are singular, lowercase, snake_case;
 // plurals ("cashews") are handled by the lookup. Ingredient words only: no dish names,
-// and nothing ambiguous (e.g. no "rava"/"sooji", which the dataset doesn't mark as gluten).
+// and nothing ambiguous.
 // Every key has a test in test/profile.test.ts.
 export const ALLERGEN_ALIASES: Readonly<Record<string, KnownAllergen>> = {
   // peanut
@@ -76,6 +76,8 @@ export const ALLERGEN_ALIASES: Readonly<Record<string, KnownAllergen>> = {
   paratha: "gluten",
   pasta: "gluten",
   noodle: "gluten",
+  rava: "gluten", // semolina, i.e. wheat
+  sooji: "gluten",
   // soy
   soya: "soy",
   soybean: "soy",
