@@ -10,12 +10,16 @@ import { users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { rateLimit } from "../http/rateLimit";
 import { describeIssues, profileFields, ProfileInput, ProfilePatch, profileResponse, toProfileValues } from "../profile";
+import { DEFAULT_SIM_SPEED } from "../services/simulator";
 import { registerCatalogueRoutes } from "./catalogue";
+import { registerCommerceRoutes } from "./commerce";
 
 export type ApiDeps = {
   db?: Db;
   clock?: Clock;
   evalTokenLimit?: { limit: number; windowMs: number };
+  // Order lifecycle speed (SIM_SPEED).
+  simSpeed?: number;
 };
 
 const BCRYPT_COST = 10;
@@ -61,7 +65,7 @@ const meResponse = (u: AuthUser) => ({
 let dummyHash: Promise<string> | undefined;
 const getDummyHash = () => (dummyHash ??= bcrypt.hash(randomBytes(16).toString("hex"), BCRYPT_COST));
 
-export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 600, windowMs: 60_000 } }: ApiDeps): Router {
+export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 600, windowMs: 60_000 }, simSpeed = DEFAULT_SIM_SPEED }: ApiDeps): Router {
   const router = Router();
   const auth = db ? createAuth({ db, clock }) : undefined;
   const deps = () => {
@@ -144,6 +148,10 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
   });
 
   registerCatalogueRoutes(router, deps);
+  registerCommerceRoutes(router, () => {
+    const { db, auth } = deps();
+    return { ctx: { db, clock, simSpeed }, auth };
+  });
 
   return router;
 }

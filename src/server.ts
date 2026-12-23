@@ -4,7 +4,7 @@ import { createDb, createPool, pingDb } from "./db/client";
 
 const config = loadConfigOrExit();
 const pool = createPool(config.DATABASE_URL);
-const app = createApp({ checkDb: () => pingDb(pool), db: createDb(pool), trustProxy: config.TRUST_PROXY });
+const app = createApp({ checkDb: () => pingDb(pool), db: createDb(pool), trustProxy: config.TRUST_PROXY, simSpeed: config.SIM_SPEED });
 
 // 0.0.0.0 so the host's proxy can reach the process inside a container.
 const server = app.listen(config.PORT, "0.0.0.0", () => {

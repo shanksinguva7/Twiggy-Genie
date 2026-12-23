@@ -64,6 +64,27 @@ Names and descriptions are returned only as `{"untrusted_text": "..."}`, at most
 characters. ETA is the longest prep time plus travel from the city's median point
 (3 min + 2 min/km, rounded up). It appears on every restaurant and dish.
 
+## Cart and orders
+
+All need `Authorization: Bearer <token>`. The rules live in `src/services/`, which the
+MCP tools will call as well. Bodies are strict, so unknown keys such as `user_id` are a 400.
+
+| Method and path | Body | Does |
+|---|---|---|
+| `GET /api/cart` | | Lines, total (rupees and paise), ETA, violations, warnings, required acknowledgements |
+| `POST /api/cart/items` | `dish_id`, `quantity`, optional `mode` (`add`/`set`), `replace_cart`, `note` | Add. Runs the policy; one restaurant per cart |
+| `PATCH /api/cart/items/:dishId` | `quantity` (0 removes) | Update a line |
+| `DELETE /api/cart/items/:dishId` | | Remove a line |
+| `DELETE /api/cart` | | Clear |
+| `POST /api/cart/preview` | | Re-check the cart. Returns `confirmation_id` (10 min), total, ETA, warnings, `required_acknowledgements` |
+| `POST /api/orders` | `confirmation_id`, optional `acknowledgements` | Place (201). Needs `["HIGH_VALUE"]` above Rs 2,000 |
+| `GET /api/orders/latest`, `GET /api/orders/:id` | | Status (advanced by the simulator), history, remaining time |
+| `POST /api/orders/:id/cancel` | | Cancel while PLACED or ACCEPTED |
+
+Errors are `{"error": {"code", "message", "hint", "retryable", ...details}}`; the codes are
+listed in `src/services/errors.ts`. `SIM_SPEED` (default 12) sets how fast orders move:
+a typical order is delivered in about 3-4 real minutes.
+
 ## Deploy
 
 The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000) on

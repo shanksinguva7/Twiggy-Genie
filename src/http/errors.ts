@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
+import { DomainError } from "../services/errors";
 
 // Every error leaves the API as { error: { code, message } }, plus optional extra fields
 // (e.g. hint, served_cities) that help a client recover.
@@ -26,6 +27,8 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next
   let e: HttpError;
   if (err instanceof HttpError) {
     e = err;
+  } else if (err instanceof DomainError) {
+    e = new HttpError(err.status, err.code, err.message, {}, { ...err.details, hint: err.hint, retryable: err.retryable });
   } else if (isBodyParserError(err, "entity.parse.failed")) {
     e = new HttpError(400, "invalid_json", "Request body is not valid JSON");
   } else if (isBodyParserError(err, "entity.too.large")) {
