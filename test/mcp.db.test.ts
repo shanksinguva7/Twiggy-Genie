@@ -144,14 +144,18 @@ describe("MCP server: transport", () => {
     expect(((await list.json()) as { result: { tools: unknown[] } }).result.tools).toHaveLength(8);
   });
 
-  dbIt("a foreign browser Origin is 403; no Origin, the same host and localhost are allowed", async () => {
+  dbIt("any Origin (or none) is allowed; the bearer token alone decides", async () => {
     const token = await tokenFor();
-    const evil = await srv!.fetch("/mcp", { method: "POST", headers: headers(token, { origin: "https://evil.example" }), body: rpc(1, "tools/list") });
-    expect(evil.status).toBe(403);
-    for (const origin of [srv!.url, "http://localhost:6274"]) {
-      const res = await srv!.fetch("/mcp", { method: "POST", headers: headers(token, { origin }), body: rpc(1, "tools/list") });
-      expect(res.status, origin).toBe(200);
+    for (const origin of [undefined, srv!.url, "http://localhost:6274", "https://browser-client.example", "null"]) {
+      const res = await srv!.fetch("/mcp", { method: "POST", headers: headers(token, origin ? { origin } : {}), body: rpc(1, "tools/list") });
+      expect(res.status, String(origin)).toBe(200);
     }
+    const noToken = await srv!.fetch("/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", origin: "https://browser-client.example" },
+      body: rpc(1, "tools/list"),
+    });
+    expect(noToken.status).toBe(401);
   });
 
   dbIt("rate limited per user, not per IP: one user hitting the limit doesn't throttle another", async () => {

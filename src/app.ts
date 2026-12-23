@@ -4,7 +4,7 @@ import { errorHandler, notFoundHandler } from "./http/errors";
 import { mcpRouter, type McpDeps } from "./mcp/router";
 
 export type AppDeps = ApiDeps &
-  Pick<McpDeps, "mcpLimit" | "allowedOrigins"> & {
+  Pick<McpDeps, "mcpLimit"> & {
   // Resolves true when the database answers. May reject or hang; the app guards both.
   checkDb: () => Promise<boolean>;
   dbCheckTimeoutMs?: number;
@@ -16,7 +16,7 @@ export type AppDeps = ApiDeps &
 // (pingDb stops retrying at 10s), short enough for any health checker.
 export const DB_CHECK_TIMEOUT_MS = 12_000;
 
-export function createApp({ checkDb, dbCheckTimeoutMs = DB_CHECK_TIMEOUT_MS, trustProxy = 0, mcpLimit, allowedOrigins, ...apiDeps }: AppDeps): Express {
+export function createApp({ checkDb, dbCheckTimeoutMs = DB_CHECK_TIMEOUT_MS, trustProxy = 0, mcpLimit, ...apiDeps }: AppDeps): Express {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", trustProxy > 0 ? trustProxy : false);
@@ -39,7 +39,7 @@ export function createApp({ checkDb, dbCheckTimeoutMs = DB_CHECK_TIMEOUT_MS, tru
   });
 
   app.use("/api", apiRouter(apiDeps));
-  app.use("/mcp", mcpRouter({ db: apiDeps.db, clock: apiDeps.clock, simSpeed: apiDeps.simSpeed, mcpLimit, allowedOrigins }));
+  app.use("/mcp", mcpRouter({ db: apiDeps.db, clock: apiDeps.clock, simSpeed: apiDeps.simSpeed, mcpLimit }));
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

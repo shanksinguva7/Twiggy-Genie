@@ -1,5 +1,5 @@
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { Router, type Request } from "express";
+import { Router } from "express";
 import { createAuth, systemClock, type Clock } from "../auth/tokens";
 import type { Db } from "../db/client";
 import { HttpError } from "../http/errors";
@@ -17,34 +17,20 @@ export type McpDeps = {
   simSpeed?: number;
   // Requests per user per minute (PLAN: per token, never per IP).
   mcpLimit?: { limit: number; windowMs: number };
-  // Extra browser origins allowed to call /mcp (absent Origin, same host and localhost are always allowed).
-  allowedOrigins?: readonly string[];
 };
 
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-// PLAN: validate Origin (DNS-rebinding protection). Non-browser clients send none.
-function originAllowed(req: Request, allowed: readonly string[]): boolean {
-  const origin = req.get("origin");
-  if (!origin) return true;
-  try {
-    const u = new URL(origin);
-    return u.host === req.get("host") || LOCAL_HOSTS.has(u.hostname) || allowed.includes(u.origin);
-  } catch {
-    return false;
-  }
-}
+// Any Origin (or none) is accepted: the bearer token is the only credential, and browsers
+// never attach it on their own, so an Origin check would add no protection.
 
 const rpcError = (code: number, message: string) => ({ jsonrpc: "2.0", error: { code, message }, id: null });
 
-export function mcpRouter({ db, clock = systemClock, simSpeed = DEFAULT_SIM_SPEED, mcpLimit = { limit: 300, windowMs: 60_000 }, allowedOrigins = [] }: McpDeps): Router {
+export function mcpRouter({ db, clock = systemClock, simSpeed = DEFAULT_SIM_SPEED, mcpLimit = { limit: 300, windowMs: 60_000 } }: McpDeps): Router {
   const router = Router();
   const auth = db ? createAuth({ db, clock }) : undefined;
 
   router.post(
     "/",
     async (req, res, next) => {
-      if (!originAllowed(req, allowedOrigins)) return next(new HttpError(403, "forbidden_origin", "This Origin may not call /mcp"));
       if (!db || !auth) return next(new HttpError(503, "service_unavailable", "Database is not configured"));
       res.locals.userId = (await auth.authenticate(req)).id;
       next();

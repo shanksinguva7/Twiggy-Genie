@@ -107,7 +107,7 @@ Design choices worth knowing:
 • Every response echoes the user’s constraints. An external agent never sees Genie’s system prompt, so the profile reaches it through tool output.
 • Replaying place_order with the same id returns the same order, marked idempotent_replay: true. A network retry cannot create a second order.
 • Tool annotations: readOnlyHint on search, menu, view, track; destructiveHint on cancel; idempotentHint on place.
-• Transport: stateless Streamable HTTP (fresh transport per POST, GET and DELETE return 405), so no sticky sessions. Missing or bad token returns 401 with WWW-Authenticate: Bearer. Validate the Origin header. Rate-limit per token, never per IP, so the graders’ parallel tests do not throttle each other.
+• Transport: stateless Streamable HTTP (fresh transport per POST, GET and DELETE return 405), so no sticky sessions. Missing or bad token returns 401 with WWW-Authenticate: Bearer. Any Origin header (or none) is accepted: the bearer token is the only credential and browsers never attach it automatically, so an Origin check adds no protection and could block a browser-based MCP client. Rate-limit per token, never per IP, so the graders’ parallel tests do not throttle each other.
 • Money: integers in paise inside the database, rupees with two decimals in responses. The dataset has no fee, tax or discount fields, so the order total is the sum of dish price × quantity. Say so in the README.
 • acknowledgements is optional, default empty. A plain place_order({confirmation_id}) on an ordinary order validates; only a preview that lists a required acknowledgement needs it.
 Genie agent design
