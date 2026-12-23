@@ -1,13 +1,11 @@
-import { eq, inArray } from "drizzle-orm";
 import type { Request, Router } from "express";
 import { z } from "zod";
-import type { Auth, AuthUser } from "../auth/tokens";
-import { restaurantMenu, searchCatalogue, SEARCH_LIMIT, SPICE_RANGES, type SearchProfile } from "../catalogue";
-import type { Db } from "../db/client";
-import { withReadRetry } from "../db/retry";
-import { dishes, publicRestaurantColumns, restaurants } from "../db/schema";
+import type { Auth } from "../auth/tokens";
+import { SEARCH_LIMIT, SPICE_RANGES } from "../catalogue";
 import { HttpError } from "../http/errors";
 import { describeIssues, parseBudgetRupees, splitAllergens } from "../profile";
+import { getMenu, searchRestaurants } from "../services/catalogue";
+import type { ServiceContext } from "../services/context";
 
 // GET /api/search and GET /api/restaurants/:id/menu, behind bearer auth. The profile
 // (diet, allergens, city, budget) always comes from the token's user; query parameters
@@ -64,57 +62,35 @@ function parseQuery<S extends z.ZodType>(schema: S, query: unknown): z.output<S>
   return r.data;
 }
 
-const profileOf = (u: AuthUser): SearchProfile => ({ diet: u.diet, allergens: u.allergens, city: u.city, budgetPaise: u.budgetPaise });
-
-// Reads only, so safe to retry on a transient connection failure.
-const loadCity = async (db: Db, city: string) => {
-  const rs = await withReadRetry(() => db.select(publicRestaurantColumns).from(restaurants).where(eq(restaurants.city, city)));
-  if (rs.length === 0) return { restaurants: rs, dishes: [] };
-  const ds = await withReadRetry(() => db.select().from(dishes).where(inArray(dishes.restaurantId, rs.map((r) => r.id))));
-  return { restaurants: rs, dishes: ds };
-};
-
-export function registerCatalogueRoutes(router: Router, deps: () => { db: Db; auth: Auth }) {
+export function registerCatalogueRoutes(router: Router, deps: () => { ctx: ServiceContext; auth: Auth }) {
   router.get("/search", async (req: Request, res) => {
-    const { db, auth } = deps();
+    const { ctx, auth } = deps();
     const user = await auth.authenticate(req);
     const q = parseQuery(SearchQuery, req.query);
-    const profile = profileOf(user);
-    const result = searchCatalogue(profile, await loadCity(db, profile.city), {
-      q: q.q,
-      cuisine: q.cuisine,
-      vegOnly: q.veg_only,
-      maxPricePaise: q.max_price,
-      minRating: q.min_rating,
-      maxEtaMin: q.max_eta_min,
-      spice: q.spice,
-      maxSpice: q.max_spice,
-      avoid: q.avoid,
-      openNow: q.open_now,
-      sort: q.sort,
-      limit: q.limit,
-    });
-    if (!result.ok) {
-      const { code, message, ...details } = result.error;
-      throw new HttpError(422, code, message, {}, details);
-    }
-    res.status(200).json(result.body);
+    res.status(200).json(
+      await searchRestaurants(ctx, user.id, {
+        q: q.q,
+        cuisine: q.cuisine,
+        vegOnly: q.veg_only,
+        maxPricePaise: q.max_price,
+        minRating: q.min_rating,
+        maxEtaMin: q.max_eta_min,
+        spice: q.spice,
+        maxSpice: q.max_spice,
+        avoid: q.avoid,
+        openNow: q.open_now,
+        sort: q.sort,
+        limit: q.limit,
+      }),
+    );
   });
 
   router.get("/restaurants/:id/menu", async (req: Request<{ id: string }>, res) => {
-    const { db, auth } = deps();
+    const { ctx, auth } = deps();
     const user = await auth.authenticate(req);
     const q = parseQuery(MenuQuery, req.query);
-    const id = req.params.id;
-    const [restaurant] = /^[A-Za-z0-9_-]{1,20}$/.test(id)
-      ? await withReadRetry(() => db.select(publicRestaurantColumns).from(restaurants).where(eq(restaurants.id, id)).limit(1))
-      : [];
-    if (!restaurant) {
-      throw new HttpError(404, "NOT_FOUND", "No restaurant with that id", {}, { hint: "Use a restaurant id from /api/search results, e.g. R001" });
-    }
-    const menuDishes = await withReadRetry(() => db.select().from(dishes).where(eq(dishes.restaurantId, restaurant.id)));
     res.status(200).json(
-      restaurantMenu(profileOf(user), restaurant, menuDishes, {
+      await getMenu(ctx, user.id, req.params.id, {
         maxPricePaise: q.max_price,
         vegOnly: q.veg_only,
         maxSpice: q.max_spice,

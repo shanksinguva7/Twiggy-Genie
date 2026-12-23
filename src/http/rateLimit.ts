@@ -1,10 +1,11 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { HttpError } from "./errors";
 
-// Fixed-window, in-memory, keyed by req.ip (so it follows the app's trust proxy
-// setting). All counters reset together at each window boundary, so memory stays bounded.
-export function rateLimit(opts: { limit: number; windowMs: number; now?: () => number }): RequestHandler {
-  const { limit, windowMs, now = Date.now } = opts;
+// Fixed-window, in-memory, keyed by req.ip by default (so it follows the app's trust proxy
+// setting) or by opts.key (e.g. per user on /mcp). All counters reset together at each
+// window boundary, so memory stays bounded.
+export function rateLimit(opts: { limit: number; windowMs: number; now?: () => number; key?: (req: Request) => string }): RequestHandler {
+  const { limit, windowMs, now = Date.now, key: keyOf = (req) => clientKey(req.ip) } = opts;
   let windowStart = -Infinity;
   let counts = new Map<string, number>();
   return (req, res, next) => {
@@ -13,7 +14,7 @@ export function rateLimit(opts: { limit: number; windowMs: number; now?: () => n
       windowStart = t - (t % windowMs);
       counts = new Map();
     }
-    const key = clientKey(req.ip);
+    const key = keyOf(req);
     const used = (counts.get(key) ?? 0) + 1;
     counts.set(key, used);
     res.setHeader("RateLimit-Limit", String(limit));

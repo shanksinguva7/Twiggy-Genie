@@ -4,7 +4,8 @@ import type { ViolationCode } from "../policy";
 // { error: { code, message, hint, retryable, ...details } }; the MCP tools will use the
 // same code, hint and retryable flag. Messages and details carry ids, never dataset text.
 export const ERROR_CATALOGUE = {
-  NOT_FOUND: { status: 404, retryable: false, hint: "Use an id from search_restaurants, get_menu, view_cart or track_order" },
+  NOT_FOUND: { status: 404, retryable: false, hint: "Use an id from search_restaurants, get_menu, view_cart or track_order (e.g. restaurant R001, dish D0001)" },
+  CITY_NOT_SERVED: { status: 422, retryable: false, hint: "The profile city is not served. Change the profile city to one of served_cities, then search again" },
   QUANTITY_LIMIT: { status: 400, retryable: false, hint: "Quantities are whole numbers from 1 to 10 per dish (set 0 to remove)" },
   CART_RESTAURANT_MISMATCH: { status: 409, retryable: false, hint: "A cart holds dishes from one restaurant. Remove those lines, or add again with replace_cart: true to start a new cart" },
   ALLERGEN_CONFLICT: { status: 409, retryable: false, hint: "This dish contains one of the user's allergens. Pick one of the alternatives or search again" },

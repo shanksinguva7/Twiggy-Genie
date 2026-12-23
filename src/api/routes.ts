@@ -147,11 +147,12 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
     res.json(meResponse(updated!));
   });
 
-  registerCatalogueRoutes(router, deps);
-  registerCommerceRoutes(router, () => {
+  const serviceDeps = () => {
     const { db, auth } = deps();
     return { ctx: { db, clock, simSpeed }, auth };
-  });
+  };
+  registerCatalogueRoutes(router, serviceDeps);
+  registerCommerceRoutes(router, serviceDeps);
 
   return router;
 }
