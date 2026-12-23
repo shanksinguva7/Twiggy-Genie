@@ -5,7 +5,7 @@ import type { Ack } from "../policy";
 import { buildCartView, etaOut, loadCartState, loadProfile, lockCart, summariseCart, violationsOut, type CartView } from "./cart";
 import type { ServiceContext } from "./context";
 import { DomainError, errorCodeForViolations } from "./errors";
-import { orderView, type OrderView } from "./orders";
+import { trackedView, type TrackedOrder } from "./orders";
 
 // Preview and confirmation (PLAN "Confirmation"): a server-issued, random, single-use id,
 // bound to the user, the exact cart and its total, valid for 10 minutes.
@@ -67,7 +67,7 @@ export async function previewOrder(ctx: ServiceContext, userId: string): Promise
 }
 
 export type PlaceOrderInput = { confirmationId?: string | null; acknowledgements?: readonly string[] | null };
-export type PlacedOrder = OrderView & { warnings: CartView["warnings"] };
+export type PlacedOrder = TrackedOrder & { warnings: CartView["warnings"] };
 
 // One transaction, holding the cart lock (so parallel calls serialise):
 //   look up the confirmation -> check owner, state, expiry -> re-check the cart against the
@@ -155,5 +155,5 @@ export async function placeOrder(ctx: ServiceContext, userId: string, input: Pla
     return { order: order!, warnings: summary.warnings };
   });
 
-  return { ...(await orderView(ctx.db, placed.order)), warnings: placed.warnings };
+  return { ...(await trackedView(ctx, ctx.db, placed.order)), warnings: placed.warnings };
 }

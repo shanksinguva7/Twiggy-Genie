@@ -1,5 +1,6 @@
 import { config as loadDotenv } from "dotenv";
 import { z } from "zod";
+import { DEFAULT_SIM_SPEED } from "./services/simulator";
 
 // Environment is validated once at startup. Error messages name the variable and the
 // problem but never echo its value, so a malformed DATABASE_URL can't leak a password.
@@ -20,6 +21,11 @@ const EnvSchema = z
     // Number of reverse-proxy hops to trust for the client IP. 0 ignores X-Forwarded-For;
     // 1 behind a single platform proxy, otherwise every client shares the proxy's IP.
     TRUST_PROXY: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).max(10).default(0)),
+    // Order lifecycle speed: simulated minutes per real minute (src/services/simulator.ts).
+    SIM_SPEED: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.coerce.number({ error: "must be a number" }).gt(0, "must be greater than 0").max(1000, "must be at most 1000").default(DEFAULT_SIM_SPEED),
+    ),
   })
   .transform(({ PORT, WEBSITES_PORT, ...rest }) => ({ ...rest, PORT: PORT ?? WEBSITES_PORT ?? 3000 }));
 

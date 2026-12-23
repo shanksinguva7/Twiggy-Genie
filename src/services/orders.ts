@@ -1,8 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { untrusted, type UntrustedText } from "../catalogue/text";
 import { orderEvents, orderItems, orders, restaurants } from "../db/schema";
-import type { Executor } from "./context";
+import type { Executor, ServiceContext, Tx } from "./context";
 import { DomainError } from "./errors";
+import { simulateOrder } from "./simulator";
 
 // Reading orders. An order is only ever visible to its own user: any other id, including
 // another user's, is NOT_FOUND (PLAN: never FORBIDDEN, so ids don't leak).
@@ -32,6 +33,77 @@ export async function findOwnOrder(ex: Executor, userId: string, orderId: string
   const [order] = lock ? await q.for("update") : await q;
   if (!order) throw new DomainError("NOT_FOUND", "No such order");
   return order;
+}
+
+export type TrackedOrder = OrderView & {
+  expected_delivery_at: string;
+  // In the order's ETA minutes; remaining_seconds is real time (SIM_SPEED applied).
+  remaining_minutes: number;
+  remaining_seconds: number;
+  cancellable: boolean;
+  sim_speed: number;
+};
+
+const CANCELLABLE: readonly OrderStatus[] = ["PLACED", "ACCEPTED"];
+const RANK: Record<OrderStatus, number> = { PLACED: 0, ACCEPTED: 1, PREPARING: 2, OUT_FOR_DELIVERY: 3, DELIVERED: 4, CANCELLED: 5 };
+
+const simulate = (ctx: ServiceContext, o: OrderRow) =>
+  simulateOrder({ placedAt: o.placedAt, prepMinutes: o.prepMinutes, travelMinutes: o.travelMinutes, cancelledAt: o.cancelledAt }, ctx.clock(), ctx.simSpeed);
+
+// Brings the stored status up to the simulated one and records the events reached.
+// Never moves a status backwards (e.g. if SIM_SPEED was lowered since).
+async function advance(ctx: ServiceContext, tx: Tx, order: OrderRow): Promise<OrderRow> {
+  const sim = simulate(ctx, order);
+  if (RANK[sim.status] <= RANK[order.status]) return order;
+  await tx.update(orders).set({ status: sim.status }).where(eq(orders.id, order.id));
+  await tx
+    .insert(orderEvents)
+    .values(sim.history.map((h) => ({ orderId: order.id, status: h.status, at: h.at })))
+    .onConflictDoNothing();
+  return { ...order, status: sim.status };
+}
+
+export async function trackedView(ctx: ServiceContext, ex: Executor, order: OrderRow): Promise<TrackedOrder> {
+  const sim = simulate(ctx, order);
+  const done = order.status === "DELIVERED" || order.status === "CANCELLED";
+  return {
+    ...(await orderView(ex, order)),
+    expected_delivery_at: sim.expectedDeliveryAt.toISOString(),
+    remaining_minutes: done ? 0 : sim.remainingMinutes,
+    remaining_seconds: done ? 0 : sim.remainingRealSeconds,
+    cancellable: CANCELLABLE.includes(order.status),
+    sim_speed: ctx.simSpeed,
+  };
+}
+
+// With no id, the user's latest order.
+export async function trackOrder(ctx: ServiceContext, userId: string, orderId?: string | null): Promise<TrackedOrder> {
+  return ctx.db.transaction(async (tx) => {
+    let order: OrderRow | undefined;
+    if (orderId) {
+      order = await findOwnOrder(tx, userId, orderId, true);
+    } else {
+      [order] = await tx.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.placedAt), desc(orders.id)).limit(1).for("update");
+      if (!order) throw new DomainError("NOT_FOUND", "This user has no orders yet");
+    }
+    return trackedView(ctx, tx, await advance(ctx, tx, order));
+  });
+}
+
+// Allowed while PLACED or ACCEPTED. A second cancel returns the same cancelled order with
+// already_cancelled: true (PLAN: "a second cancel returns the same result").
+export async function cancelOrder(ctx: ServiceContext, userId: string, orderId: string): Promise<TrackedOrder & { already_cancelled: boolean }> {
+  return ctx.db.transaction(async (tx) => {
+    const order = await advance(ctx, tx, await findOwnOrder(tx, userId, orderId, true));
+    if (order.status === "CANCELLED") return { ...(await trackedView(ctx, tx, order)), already_cancelled: true };
+    if (!CANCELLABLE.includes(order.status)) {
+      throw new DomainError("CANCEL_NOT_ALLOWED", `The order is ${order.status} and can no longer be cancelled`, { status: order.status });
+    }
+    const now = ctx.clock();
+    await tx.update(orders).set({ status: "CANCELLED", cancelledAt: now }).where(eq(orders.id, order.id));
+    await tx.insert(orderEvents).values({ orderId: order.id, status: "CANCELLED", at: now }).onConflictDoNothing();
+    return { ...(await trackedView(ctx, tx, { ...order, status: "CANCELLED", cancelledAt: now })), already_cancelled: false };
+  });
 }
 
 export async function orderView(ex: Executor, order: OrderRow): Promise<OrderView> {

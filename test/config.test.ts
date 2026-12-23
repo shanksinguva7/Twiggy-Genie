@@ -7,7 +7,16 @@ describe("loadConfig", () => {
       DATABASE_URL: "postgres://u:p@localhost:5433/db",
       PORT: 3000,
       TRUST_PROXY: 0,
+      SIM_SPEED: 12,
     });
+  });
+
+  it("parses SIM_SPEED as a positive number (decimals allowed) and rejects junk", () => {
+    const url = "postgres://localhost/db";
+    expect(loadConfig({ DATABASE_URL: url, SIM_SPEED: "1" }).SIM_SPEED).toBe(1);
+    expect(loadConfig({ DATABASE_URL: url, SIM_SPEED: "0.5" }).SIM_SPEED).toBe(0.5);
+    expect(loadConfig({ DATABASE_URL: url, SIM_SPEED: "" }).SIM_SPEED).toBe(12);
+    for (const bad of ["0", "-3", "fast", "5000"]) expect(() => loadConfig({ DATABASE_URL: url, SIM_SPEED: bad }), bad).toThrow(/SIM_SPEED/);
   });
 
   it("parses TRUST_PROXY as a hop count and rejects junk", () => {
