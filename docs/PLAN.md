@@ -65,7 +65,7 @@ Web	React with Vite, served by the backend	Chat, cart panel and tracking need no
 Passwords and tokens	bcryptjs for passwords (pure JS, no native build); random twg_ tokens stored as SHA-256 hashes	A database leak exposes no usable token
 Hosting	Azure App Service (Linux, B1, Always On), Neon Postgres	Streaming and the simulator need a long-lived process, so no serverless
 Tests	Vitest, the MCP SDK client against a running server	The same code path the graders use
-Hosting (changed 22 Dec from Railway). Azure App Service, Linux, B1 plan, Always On, Node 22, health check on /health (never /health/db). It is deployed with scripts/deploy-azure.ps1; docs/deploy-azure.md has the steps. The database is Neon Postgres, reached with sslmode=verify-full. Live URL: TO BE FILLED IN (not recorded in the repo yet).
+Hosting (changed 22 Dec from Railway). Azure App Service, Linux, B1 plan, Always On, Node 22, health check on /health (never /health/db). It is deployed with scripts/deploy-azure.ps1; docs/deploy-azure.md has the steps. The database is Neon Postgres, reached with sslmode=verify-full. Live URL: https://twiggy-genie-sasank.azurewebsites.net (MCP endpoint: /mcp).
 Python with FastAPI would also work, but the TypeScript MCP SDK and AI SDK keep the agent and server in one language, which saves time on a 5-day schedule.
 Guardrails: where each rule lives in code
 One module, policy/, holds the rules as pure functions (checkDish(profile, dish, restaurant), checkCart(profile, lines, restaurantsById), requiredAcks(totalPaise)). Search, menus, cart, preview and place all call it. Because the MCP handlers call it, any client is covered.

@@ -3,6 +3,8 @@
 Food-ordering commerce API (with an MCP server and the Genie agent to come) on Postgres.
 See `docs/PLAN.md` for the build plan and `docs/data-audit.md` for the dataset audit.
 
+Live: https://twiggy-genie-sasank.azurewebsites.net (health: `/health`, MCP: `/mcp`).
+
 ## Local setup
 
 ```sh
