@@ -85,8 +85,11 @@ Short list so it can move into ARCHITECTURE.md later.
   - Diet: exactly `veg|jain|eggetarian|nonveg`.
   - City: the 6 dataset cities plus aliases; an unknown city is kept and reported
     `city_served: false`, so search can answer `CITY_NOT_SERVED` later.
-  - Allergens: normalised to the dataset vocabulary where possible. Unknown values are kept
-    as sanitised `[a-z0-9_]` tokens (at most 40 characters, at most 20 items).
+  - Allergens: combined entries are split first (`/ \ , ; & + |`, "and", "or"), so
+    "dairy/lactose" is two items. Each is mapped to the dataset vocabulary through one alias
+    table (`ALLERGEN_ALIASES` in `src/profile.ts`: lactose and milk → dairy, wheat → gluten,
+    cashew → tree_nut, ...), which the policy's dish-name check also uses. Unknown values are
+    kept as sanitised `[a-z0-9_]` tokens (at most 40 characters, at most 20 after splitting).
   - Budget: rupees in, paise stored; missing means null, with an effective ₹500
     (a warning only).
 - **Database connections:** pool of 5, idle connections closed after 30 s (before a

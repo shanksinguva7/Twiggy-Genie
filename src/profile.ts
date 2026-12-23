@@ -18,19 +18,81 @@ const CITY_ALIASES: Record<string, (typeof SERVED_CITIES)[number]> = {
 // Dataset vocabulary (docs/data-audit.md, section b).
 export const KNOWN_ALLERGENS = ["gluten", "dairy", "peanut", "tree_nut", "soy", "egg", "shellfish"] as const;
 
-const ALLERGEN_ALIASES: Record<string, string> = {
+export type KnownAllergen = (typeof KNOWN_ALLERGENS)[number];
+
+// The one alias table: common words for an ingredient -> the dataset allergen it falls
+// under. Used for what users type (normaliseAllergen) and for the policy's second-layer
+// dish-name check (src/policy/keywords.ts). Keys are singular, lowercase, snake_case;
+// plurals ("cashews") are handled by the lookup. Ingredient words only: no dish names,
+// and nothing ambiguous (e.g. no "rava"/"sooji", which the dataset doesn't mark as gluten).
+// Every key has a test in test/profile.test.ts.
+export const ALLERGEN_ALIASES: Readonly<Record<string, KnownAllergen>> = {
+  // peanut
   groundnut: "peanut",
   moongphali: "peanut",
-  nuts: "tree_nut",
+  // tree_nut
+  nut: "tree_nut",
   cashew: "tree_nut",
-  almond: "tree_nut",
   kaju: "tree_nut",
+  almond: "tree_nut",
   badam: "tree_nut",
+  walnut: "tree_nut",
+  akhrot: "tree_nut",
+  pistachio: "tree_nut",
+  pista: "tree_nut",
+  hazelnut: "tree_nut",
+  pecan: "tree_nut",
+  macadamia: "tree_nut",
+  // dairy
   milk: "dairy",
+  lactose: "dairy",
+  whey: "dairy",
+  casein: "dairy",
+  cheese: "dairy",
+  paneer: "dairy",
+  butter: "dairy",
+  ghee: "dairy",
+  cream: "dairy",
+  malai: "dairy",
+  curd: "dairy",
+  dahi: "dairy",
+  yogurt: "dairy",
+  yoghurt: "dairy",
+  lassi: "dairy",
+  raita: "dairy",
+  kheer: "dairy",
+  khoa: "dairy",
+  khoya: "dairy",
+  // gluten
+  wheat: "gluten",
+  atta: "gluten",
+  maida: "gluten",
+  barley: "gluten",
+  rye: "gluten",
+  seitan: "gluten",
+  bread: "gluten",
+  naan: "gluten",
+  roti: "gluten",
+  paratha: "gluten",
+  pasta: "gluten",
+  noodle: "gluten",
+  // soy
+  soya: "soy",
+  soybean: "soy",
+  tofu: "soy",
+  edamame: "soy",
+  // egg
+  omelette: "egg",
+  omelet: "egg",
+  anda: "egg",
+  // shellfish
   prawn: "shellfish",
   shrimp: "shellfish",
-  wheat: "gluten",
-  soya: "soy",
+  jhinga: "shellfish",
+  crab: "shellfish",
+  lobster: "shellfish",
+  crayfish: "shellfish",
+  scampi: "shellfish",
 };
 
 export const MAX_ALLERGENS = 20;
@@ -67,8 +129,14 @@ const toCanonical = (token: string): string => {
   return token;
 };
 
-// Unknown values are kept, but reduced to a harmless snake_case token, because these
-// strings will later be shown to the model.
+// One entry can name several allergens: "dairy/lactose", "peanuts, cashews",
+// "milk & eggs", "wheat and soy".
+const ALLERGEN_SEPARATORS = /[/\\,;&+|]|\b(?:and|or)\b/i;
+
+export const splitAllergens = (raw: string): string[] => raw.split(ALLERGEN_SEPARATORS);
+
+// One allergen (after splitting). Unknown values are kept, but reduced to a harmless
+// snake_case token, because these strings will later be shown to the model.
 export function normaliseAllergen(raw: string): string {
   const token = raw
     .toLowerCase()
@@ -80,8 +148,9 @@ export function normaliseAllergen(raw: string): string {
   return toCanonical(token).slice(0, MAX_ALLERGEN_LENGTH).replace(/_+$/, "");
 }
 
+// Splits, normalises, drops empties and dedupes: ["dairy/lactose", "Milk"] -> ["dairy"].
 export function normaliseAllergens(raw: readonly string[]): string[] {
-  return [...new Set(raw.map(normaliseAllergen).filter((a) => a.length > 0))];
+  return [...new Set(raw.flatMap(splitAllergens).map(normaliseAllergen).filter((a) => a.length > 0))];
 }
 
 // Rupees as a number or numeric string, positive, at most 2 decimals. Returns paise.
@@ -112,7 +181,8 @@ const citySchema = z.string({ error: "must be a string" }).transform((value, ctx
 const allergensSchema = z
   .array(z.string({ error: "each allergen must be a string" }), { error: "must be an array of strings" })
   .max(MAX_ALLERGENS, `at most ${MAX_ALLERGENS} items`)
-  .transform(normaliseAllergens);
+  .transform(normaliseAllergens)
+  .refine((list) => list.length <= MAX_ALLERGENS, `at most ${MAX_ALLERGENS} allergens after splitting combined entries`);
 
 // undefined = not given, null = no budget (clears it on update).
 const budgetSchema = z

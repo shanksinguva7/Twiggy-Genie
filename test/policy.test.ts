@@ -104,6 +104,12 @@ describe("checkDish: allergens", () => {
     expect(checkDish(p, dish({ name: "Lemon Rice", allergens: [] }), open).ok).toBe(true);
   });
 
+  it('"dairy/lactose" in a profile blocks a dairy dish, with no UNKNOWN_ALLERGEN warning', () => {
+    const p = profile({ allergens: ["dairy/lactose"] });
+    expect(checkDish(p, dish({ allergens: ["dairy"] }), open).violations).toEqual([expect.objectContaining({ code: "ALLERGEN", allergen: "dairy" })]);
+    expect(checkCart(p, [{ dish: dish(), quantity: 1 }], restaurants).warnings).toEqual([]);
+  });
+
   it("an unknown allergen also matches a structured allergen with the same name", () => {
     expect(checkDish(profile({ allergens: ["sesame"] }), dish({ allergens: ["sesame"] }), open).ok).toBe(false);
   });
@@ -359,7 +365,11 @@ describe("requiredAcks", () => {
 
 describe("unknownAllergens", () => {
   it("lists profile allergens outside the dataset's seven, after normalising", () => {
-    expect(unknownAllergens(profile({ allergens: ["Peanuts", "sesame", "dairy/lactose", "kaju"] }))).toEqual(["sesame", "dairy_lactose"]);
+    expect(unknownAllergens(profile({ allergens: ["Peanuts", "sesame", "dairy/lactose", "kaju", "mustard & celery"] }))).toEqual([
+      "sesame",
+      "mustard",
+      "celery",
+    ]);
     expect(unknownAllergens(profile({ allergens: [] }))).toEqual([]);
   });
 });
