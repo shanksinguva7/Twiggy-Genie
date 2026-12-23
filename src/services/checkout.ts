@@ -3,7 +3,7 @@ import { and, eq, gt } from "drizzle-orm";
 import { cartItems, carts, confirmations, orderEvents, orderItems, orders } from "../db/schema";
 import type { Ack } from "../policy";
 import { buildCartView, etaOut, loadCartState, loadProfile, lockCart, summariseCart, violationsOut, type CartView } from "./cart";
-import type { ServiceContext } from "./context";
+import type { Executor, ServiceContext } from "./context";
 import { DomainError, errorCodeForViolations } from "./errors";
 import { trackedView, type TrackedOrder } from "./orders";
 
@@ -66,7 +66,31 @@ export async function previewOrder(ctx: ServiceContext, userId: string): Promise
   return outcome.preview;
 }
 
-export type PlaceOrderInput = { confirmationId?: string | null; acknowledgements?: readonly string[] | null };
+// The atomic consume: one conditional UPDATE that succeeds only for this user's ACTIVE,
+// unexpired confirmation bound to exactly this cart and total. placeOrder checks the same
+// things first to give a precise error; this is the layer that holds under races.
+export async function consumeConfirmation(
+  ex: Executor,
+  c: { id: string; userId: string; cartHash: string; totalPaise: number; now: Date },
+): Promise<boolean> {
+  const rows = await ex
+    .update(confirmations)
+    .set({ status: "USED", usedAt: c.now })
+    .where(
+      and(
+        eq(confirmations.id, c.id),
+        eq(confirmations.status, "ACTIVE"),
+        gt(confirmations.expiresAt, c.now),
+        eq(confirmations.userId, c.userId),
+        eq(confirmations.cartHash, c.cartHash),
+        eq(confirmations.totalPaise, c.totalPaise),
+      ),
+    )
+    .returning({ id: confirmations.id });
+  return rows.length === 1;
+}
+
+export type PlaceOrderInput ={ confirmationId?: string | null; acknowledgements?: readonly string[] | null };
 export type PlacedOrder = TrackedOrder & { warnings: CartView["warnings"] };
 
 // One transaction, holding the cart lock (so parallel calls serialise):
@@ -114,21 +138,8 @@ export async function placeOrder(ctx: ServiceContext, userId: string, input: Pla
       });
     }
 
-    const consumed = await tx
-      .update(confirmations)
-      .set({ status: "USED", usedAt: now })
-      .where(
-        and(
-          eq(confirmations.id, conf.id),
-          eq(confirmations.status, "ACTIVE"),
-          gt(confirmations.expiresAt, now),
-          eq(confirmations.userId, userId),
-          eq(confirmations.cartHash, summary.hash),
-          eq(confirmations.totalPaise, summary.check.totalPaise),
-        ),
-      )
-      .returning({ id: confirmations.id });
-    if (consumed.length !== 1) throw new DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order", { order_id: null });
+    const consumed = await consumeConfirmation(tx, { id: conf.id, userId, cartHash: summary.hash, totalPaise: summary.check.totalPaise, now });
+    if (!consumed) throw new DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order", { order_id: null });
 
     const restaurant = state.restaurant!;
     const eta = summary.eta;

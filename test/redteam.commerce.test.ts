@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect } from "vitest";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth/tokens";
 import { confirmations, dishes, orders } from "../src/db/schema";
-import { CONFIRMATION_TTL_MS, hashConfirmationId } from "../src/services/checkout";
+import { CONFIRMATION_TTL_MS, consumeConfirmation, hashConfirmationId } from "../src/services/checkout";
 import { setRestaurantOpen, useCommerceDb } from "./helpers/commerce";
 import { startServer, type TestServer } from "./helpers/http";
 
@@ -112,6 +112,54 @@ describe("red team: confirmation", () => {
     expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
     for (const r of results.filter((x) => x.status === 409)) expect(r.body.error.code).toBe("CONFIRMATION_USED");
     expect(await orderCount(who)).toBe(1);
+  });
+});
+
+// placeOrder checks owner, status, expiry and cart first, so those checks would hide a
+// broken WHERE clause. These call the atomic consume directly: each condition on its own
+// must refuse, and leave the confirmation ACTIVE.
+describe("red team: the atomic consume refuses on every condition by itself", () => {
+  async function activeConfirmation() {
+    const { who, id } = await readyToPlace();
+    const [row] = await state.db.select().from(confirmations).where(eq(confirmations.idHash, hashConfirmationId(id)));
+    const good = { id: row!.id, userId: who.userId, cartHash: row!.cartHash, totalPaise: row!.totalPaise, now: state.clock() };
+    return { id, row: row!, good };
+  }
+
+  dbIt("another user's id (user_id condition)", async () => {
+    const { id, good } = await activeConfirmation();
+    const other = await newUser();
+    expect(await consumeConfirmation(state.db, { ...good, userId: other.userId })).toBe(false);
+    expect(await confirmationStatus(id)).toBe("ACTIVE");
+  });
+
+  dbIt("past its expiry (expires_at condition)", async () => {
+    const { id, row, good } = await activeConfirmation();
+    expect(await consumeConfirmation(state.db, { ...good, now: row.expiresAt })).toBe(false);
+    expect(await confirmationStatus(id)).toBe("ACTIVE");
+  });
+
+  dbIt("not ACTIVE: used, stale or superseded (single-use status condition)", async () => {
+    const { id, good } = await activeConfirmation();
+    for (const status of ["USED", "STALE", "SUPERSEDED"] as const) {
+      await state.db.update(confirmations).set({ status }).where(eq(confirmations.id, good.id));
+      expect(await consumeConfirmation(state.db, good), status).toBe(false);
+      expect(await confirmationStatus(id)).toBe(status);
+    }
+  });
+
+  dbIt("a different cart hash or total (cart-hash/total condition)", async () => {
+    const { id, good } = await activeConfirmation();
+    expect(await consumeConfirmation(state.db, { ...good, cartHash: "0".repeat(64) })).toBe(false);
+    expect(await consumeConfirmation(state.db, { ...good, totalPaise: good.totalPaise + 1 })).toBe(false);
+    expect(await confirmationStatus(id)).toBe("ACTIVE");
+  });
+
+  dbIt("with every condition met it consumes exactly once", async () => {
+    const { id, good } = await activeConfirmation();
+    expect(await consumeConfirmation(state.db, good)).toBe(true);
+    expect(await consumeConfirmation(state.db, good)).toBe(false);
+    expect(await confirmationStatus(id)).toBe("USED");
   });
 });
 
