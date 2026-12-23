@@ -5,6 +5,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { createAuth, systemClock, userColumns, type AuthUser, type Clock } from "../auth/tokens";
 import type { Db } from "../db/client";
+import { withReadRetry } from "../db/retry";
 import { users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { rateLimit } from "../http/rateLimit";
@@ -106,11 +107,13 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
   router.post("/auth/login", async (req, res) => {
     const body = parseBody(LoginBody, req.body);
     const { db, auth } = deps();
-    const [user] = await db
-      .select({ id: users.id, passwordHash: users.passwordHash })
-      .from(users)
-      .where(eq(users.email, body.email.trim().toLowerCase()))
-      .limit(1);
+    const [user] = await withReadRetry(() =>
+      db
+        .select({ id: users.id, passwordHash: users.passwordHash })
+        .from(users)
+        .where(eq(users.email, body.email.trim().toLowerCase()))
+        .limit(1),
+    );
     const ok = await bcrypt.compare(body.password, user?.passwordHash ?? (await getDummyHash()));
     if (!user?.passwordHash || !ok) throw invalidCredentials();
     res.status(200).json({ token: await auth.issueToken(user.id) });

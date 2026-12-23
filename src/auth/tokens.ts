@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Request } from "express";
 import type { Db } from "../db/client";
+import { withReadRetry } from "../db/retry";
 import { apiTokens, users } from "../db/schema";
 import { HttpError } from "../http/errors";
 
@@ -63,12 +64,15 @@ export function createAuth({ db, clock = systemClock }: { db: Db; clock?: Clock 
     // Expiry and revocation are checked on every lookup against the injected clock.
     async authenticate(req: Pick<Request, "get">): Promise<AuthUser> {
       const token = bearerToken(req);
-      const [user] = await db
-        .select(userColumns)
-        .from(apiTokens)
-        .innerJoin(users, eq(users.id, apiTokens.userId))
-        .where(and(eq(apiTokens.tokenHash, hashToken(token)), gt(apiTokens.expiresAt, clock()), isNull(apiTokens.revokedAt)))
-        .limit(1);
+      // A plain read, so safe to retry on a transient connection failure.
+      const [user] = await withReadRetry(() =>
+        db
+          .select(userColumns)
+          .from(apiTokens)
+          .innerJoin(users, eq(users.id, apiTokens.userId))
+          .where(and(eq(apiTokens.tokenHash, hashToken(token)), gt(apiTokens.expiresAt, clock()), isNull(apiTokens.revokedAt)))
+          .limit(1),
+      );
       if (!user) throw unauthorized("Token is invalid, expired or revoked", true);
       return user;
     },

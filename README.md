@@ -16,8 +16,10 @@ npm run dev                 # http://localhost:3000/health
 
 - `GET /health` returns `{"ok":true}` at once and never touches the database. It is the
   deploy health-check path.
-- `GET /health/db` runs `SELECT 1` with a 2-second timeout and returns
-  `{"ok":true,"db":true|false}` (always 200 while the process is up).
+- `GET /health/db` runs `SELECT 1` and returns `{"ok":true,"db":true|false}` (always 200
+  while the process is up, never with error details). Transient connection failures are
+  retried, and the whole check is capped at 12 seconds so a waking serverless database can
+  answer.
 
 Checks: `npm run typecheck`, `npm test`. The database integration tests skip with a loud
 banner if Postgres is unreachable; set `REQUIRE_DB=1` to make that a failure.
@@ -87,5 +89,10 @@ Short list so it can move into ARCHITECTURE.md later.
     as sanitised `[a-z0-9_]` tokens (at most 40 characters, at most 20 items).
   - Budget: rupees in, paise stored; missing means null, with an effective ₹500
     (a warning only).
+- **Database connections:** pool of 5, idle connections closed after 30 s (before a
+  serverless database drops them), 10 s connect timeout (wake-up from scale-to-zero), TCP
+  keepalive. Pool errors log the error code only. Transient connection failures are retried
+  (2 retries, 300/600 ms) only where that is safe: reads, and acquiring a connection, where
+  nothing has been sent yet. A write or a started transaction is never re-run.
 - **Passwords:** bcryptjs, cost 10, 8 to 72 bytes. Login returns one generic error whether or
   not the email exists, and a duplicate email at sign-up is a 409.

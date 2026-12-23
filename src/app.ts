@@ -10,7 +10,11 @@ export type AppDeps = ApiDeps & {
   trustProxy?: number;
 };
 
-export function createApp({ checkDb, dbCheckTimeoutMs = 2000, trustProxy = 0, ...apiDeps }: AppDeps): Express {
+// Hard cap for /health/db, retries included. Long enough for a serverless database to wake
+// (pingDb stops retrying at 10s), short enough for any health checker.
+export const DB_CHECK_TIMEOUT_MS = 12_000;
+
+export function createApp({ checkDb, dbCheckTimeoutMs = DB_CHECK_TIMEOUT_MS, trustProxy = 0, ...apiDeps }: AppDeps): Express {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", trustProxy > 0 ? trustProxy : false);
@@ -22,7 +26,8 @@ export function createApp({ checkDb, dbCheckTimeoutMs = 2000, trustProxy = 0, ..
     res.status(200).json({ ok: true });
   });
 
-  // Database reachability. Always 200 while the process is up; `db` carries the result.
+  // Database reachability (a real query). Always 200 while the process is up; `db` carries
+  // the result, and the body never includes error details.
   app.get("/health/db", async (_req, res) => {
     const db = await withTimeout(checkDb(), dbCheckTimeoutMs).then(
       (ok) => ok === true,
