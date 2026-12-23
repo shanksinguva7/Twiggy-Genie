@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { untrusted, type UntrustedText } from "../catalogue/text";
 import { withReadRetry } from "../db/retry";
-import { cartItems, carts, dishes, publicRestaurantColumns, restaurants, users } from "../db/schema";
+import { cartItems, carts, confirmations, dishes, publicRestaurantColumns, restaurants, users } from "../db/schema";
 import { CITY_CENTRES, estimateEta, type Eta } from "../eta";
 import { checkCart, checkDish, type Ack, type CartCheck, type PolicyProfile, type Violation } from "../policy";
 import { isServedCity, type Diet } from "../profile";
@@ -190,13 +190,11 @@ async function afterCartChange(ctx: ServiceContext, tx: Tx, userId: string) {
     .where(eq(cartItems.userId, userId))
     .limit(1);
   await tx.update(carts).set({ restaurantId: first?.restaurantId ?? null, updatedAt: ctx.clock() }).where(eq(carts.userId, userId));
-  for (const hook of cartChangeHooks) await hook(tx, userId);
-}
-
-// Other services (confirmations) register here to react to any cart change.
-const cartChangeHooks: ((tx: Tx, userId: string) => Promise<void>)[] = [];
-export function onCartChange(hook: (tx: Tx, userId: string) => Promise<void>) {
-  cartChangeHooks.push(hook);
+  // Any cart change invalidates the preview (PLAN: "Any cart change makes it CONFIRMATION_STALE").
+  await tx
+    .update(confirmations)
+    .set({ status: "STALE" })
+    .where(and(eq(confirmations.userId, userId), eq(confirmations.status, "ACTIVE")));
 }
 
 const cleanNote = (note: string | null | undefined) => {

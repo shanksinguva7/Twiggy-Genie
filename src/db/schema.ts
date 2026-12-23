@@ -11,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -139,4 +140,32 @@ export const cartItems = pgTable(
     addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.dishId] }), check("cart_items_quantity_range", sql`${t.quantity} between 1 and 10`)],
+);
+
+// A preview's confirmation: only the SHA-256 of the id is stored. Bound to one user, the
+// exact cart (cart_hash) and its total. ACTIVE until used, made stale by a cart change, or
+// superseded by a newer preview; expiry is checked against expires_at.
+export const confirmationStatus = pgEnum("confirmation_status", ["ACTIVE", "USED", "STALE", "SUPERSEDED"]);
+
+export const confirmations = pgTable(
+  "confirmations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    idHash: char("id_hash", { length: 64 }).notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cartHash: char("cart_hash", { length: 64 }).notNull(),
+    totalPaise: integer("total_paise").notNull(),
+    requiredAcks: text("required_acks").array().notNull().default(sql`'{}'::text[]`),
+    status: confirmationStatus("status").notNull().default("ACTIVE"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("confirmations_user_id_idx").on(t.userId),
+    // At most one ACTIVE confirmation per user.
+    uniqueIndex("confirmations_one_active_per_user").on(t.userId).where(sql`${t.status} = 'ACTIVE'`),
+  ],
 );
