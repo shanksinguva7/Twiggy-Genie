@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 
-// Every error leaves the API as { error: { code, message } }.
+// Every error leaves the API as { error: { code, message } }, plus optional extra fields
+// (e.g. hint, served_cities) that help a client recover.
 
 export class HttpError extends Error {
   constructor(
@@ -8,6 +9,7 @@ export class HttpError extends Error {
     public readonly code: string,
     message: string,
     public readonly headers: Record<string, string> = {},
+    public readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "HttpError";
@@ -33,7 +35,7 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next
     e = new HttpError(500, "internal_error", "Something went wrong");
   }
   for (const [k, v] of Object.entries(e.headers)) res.setHeader(k, v);
-  res.status(e.status).json({ error: { code: e.code, message: e.message } });
+  res.status(e.status).json({ error: { ...e.details, code: e.code, message: e.message } });
 };
 
 function isBodyParserError(err: unknown, type: string): boolean {

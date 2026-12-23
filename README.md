@@ -35,6 +35,35 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 curl -s http://localhost:3000/api/me -H 'authorization: Bearer twg_...'
 ```
 
+## Search and menus
+
+Both need `Authorization: Bearer <token>`. Diet, allergens and city always come from the
+token's profile; query parameters can only narrow them (unknown parameters are a 400).
+
+- `GET /api/search`: restaurants in the profile city, each with up to 3 safe matching
+  dishes. Parameters:
+  - `q`: words that must all match the restaurant name, cuisine or dish name. A number alone never matches.
+  - `cuisine`, `veg_only`, `max_price` (rupees), `min_rating`, `max_eta_min`
+  - `spice=mild|medium|spicy|hot`: 0-2, 3 or 4-5 (hot means spicy). Spicy falls back to 3 when nothing matches, and says so.
+  - `max_spice`
+  - `avoid`: extra allergens for this search, comma-separated
+  - `open_now` (default true; closed restaurants are hidden and counted)
+  - `sort=rating|price|eta`, `limit` (1-20, default 10)
+
+  Dishes the policy blocks are left out and counted in `excluded_count` and
+  `excluded_by_reason` (per violation code). An empty result carries `empty_reason` and
+  `suggested_relaxations`. An unserved city is `422 CITY_NOT_SERVED`.
+- `GET /api/restaurants/:id/menu`: every dish of one restaurant, by id, with price in
+  rupees and paise, diet fields, allergens, spice, prep time, ETA and the policy `verdict`.
+  - Parameters: `max_price`, `veg_only`, `max_spice`, `avoid`, and `include_unsafe` (default false: blocked dishes are hidden and counted).
+  - Closed restaurants are marked `orderable: false`.
+  - A restaurant outside the profile city is shown with `deliverable: false` and no ETA.
+  - An unknown id is `404 NOT_FOUND`.
+
+Names and descriptions are returned only as `{"untrusted_text": "..."}`, at most 200
+characters. ETA is the longest prep time plus travel from the city's median point
+(3 min + 2 min/km, rounded up). It appears on every restaurant and dish.
+
 ## Deploy
 
 The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000) on

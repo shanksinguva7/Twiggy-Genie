@@ -10,6 +10,7 @@ import { users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { rateLimit } from "../http/rateLimit";
 import { describeIssues, profileFields, ProfileInput, ProfilePatch, profileResponse, toProfileValues } from "../profile";
+import { registerCatalogueRoutes } from "./catalogue";
 
 export type ApiDeps = {
   db?: Db;
@@ -141,6 +142,8 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
       .returning(userColumns);
     res.json(meResponse(updated!));
   });
+
+  registerCatalogueRoutes(router, deps);
 
   return router;
 }
