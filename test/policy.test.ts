@@ -12,6 +12,7 @@ import {
   type PolicyRestaurant,
   type Violation,
 } from "../src/policy";
+import { ALLERGEN_ALIASES } from "../src/profile";
 
 // ---------- builders (money in paise, like the database) ----------
 
@@ -84,6 +85,19 @@ describe("checkDish: allergens", () => {
     expect(r.violations).toEqual([expect.objectContaining({ code: "ALLERGEN", allergen: "peanut", source: "name" })]);
     expect(checkDish(profile({ allergens: ["dairy"] }), dish({ name: "Paneer Tikka", allergens: [] }), open).ok).toBe(false);
     expect(checkDish(profile({ allergens: ["shellfish"] }), dish({ name: "Prawn Curry", allergens: [] }), open).ok).toBe(false);
+  });
+
+  it.each(Object.entries(ALLERGEN_ALIASES))("name layer: alias %j in a dish name blocks a %s allergy", (alias, allergen) => {
+    const word = alias.replace(/_/g, " ");
+    for (const name of [`Chef's ${word[0]!.toUpperCase()}${word.slice(1)} Special`, `${word}s platter`]) {
+      const r = checkDish(profile({ allergens: [allergen] }), dish({ name, allergens: [] }), open);
+      expect(r.violations, name).toEqual([expect.objectContaining({ code: "ALLERGEN", allergen, source: "name" })]);
+    }
+  });
+
+  it("name layer: the dataset allergen's own name blocks too, including tree nut as two words", () => {
+    expect(checkDish(profile({ allergens: ["tree_nut"] }), dish({ name: "Mixed Tree-Nut Halwa", allergens: [] }), open).ok).toBe(false);
+    expect(checkDish(profile({ allergens: ["soy"] }), dish({ name: "Soy Chunks Curry", allergens: [] }), open).ok).toBe(false);
   });
 
   it("does not double-report when the field and the name agree", () => {

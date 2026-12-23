@@ -1,18 +1,18 @@
+import { ALLERGEN_ALIASES, KNOWN_ALLERGENS } from "../profile";
+
 // Second-layer name checks (PLAN: "scan the dish name as a second layer"; fail closed when
 // a name contradicts the structured data). Names can only ADD a block, never lift one.
-// The lists are ingredient words, not dish inference ("pav" or "brownie" are not gluten
+// The words are ingredient words, not dish inference ("pav" or "brownie" are not gluten
 // words), and a test checks they never contradict the dataset's structured fields.
 // Restaurant and dish descriptions are never read anywhere in the policy.
 
-export const ALLERGEN_NAME_WORDS: Readonly<Record<string, readonly string[]>> = {
-  peanut: ["peanut", "groundnut", "moongphali"],
-  tree_nut: ["cashew", "kaju", "almond", "badam", "walnut", "pista", "pistachio", "nut"],
-  dairy: ["paneer", "milk", "cheese", "butter", "ghee", "curd", "dahi", "cream", "malai", "lassi", "raita", "kheer", "khoa", "khoya"],
-  gluten: ["wheat", "atta", "maida", "naan", "roti", "paratha", "bread", "pasta", "noodle", "seitan"],
-  soy: ["soy", "soya", "tofu", "edamame"],
-  egg: ["egg", "omelette", "omelet", "anda"],
-  shellfish: ["prawn", "shrimp", "crab", "lobster", "jhinga"],
-};
+// Each dataset allergen plus its aliases from the one alias table in src/profile.ts.
+export const ALLERGEN_NAME_WORDS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  KNOWN_ALLERGENS.map((allergen) => [
+    allergen,
+    [allergen, ...Object.keys(ALLERGEN_ALIASES).filter((alias) => ALLERGEN_ALIASES[alias] === allergen)].map((w) => w.replace(/_/g, " ")),
+  ]),
+);
 
 // Blocks veg, jain and eggetarian users.
 export const MEAT_NAME_WORDS: readonly string[] = [
@@ -30,9 +30,11 @@ export const JAIN_EXCLUDED_NAME_WORDS: readonly string[] = ["onion", "garlic", "
 const B = "\\b";
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Whole words, case-insensitive, with an optional plural ending.
+// Whole words, case-insensitive, with an optional plural ending. A space in a word
+// ("tree nut") matches any run of spaces or hyphens.
 export function wordsPattern(words: readonly string[]): RegExp {
-  return new RegExp(`${B}(?:${words.map(escape).join("|")})(?:s|es)?${B}`, "i");
+  const alternatives = words.map((w) => escape(w).replace(/ /g, "[\\s-]+"));
+  return new RegExp(`${B}(?:${alternatives.join("|")})(?:s|es)?${B}`, "i");
 }
 
 // For an allergen outside the dataset's vocabulary (already a sanitised [a-z0-9_] token):
