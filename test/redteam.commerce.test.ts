@@ -93,8 +93,8 @@ describe("red team: confirmation", () => {
     expect(first.status).toBe(201);
     await add(who, "DTEST02");
     const again = await place(who, id);
-    expect([again.status, again.body.error.code]).toEqual([409, "CONFIRMATION_USED"]);
-    expect(again.body.error.order_id).toBe(first.body.order_id);
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ order_id: first.body.order_id, idempotent_replay: true });
     expect(await orderCount(who)).toBe(1);
   });
 
@@ -109,8 +109,9 @@ describe("red team: confirmation", () => {
   dbIt("two parallel place calls with the same id: exactly one order", async () => {
     const { who, id } = await readyToPlace();
     const results = await Promise.all([place(who, id), place(who, id), place(who, id)]);
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
-    for (const r of results.filter((x) => x.status === 409)) expect(r.body.error.code).toBe("CONFIRMATION_USED");
+    expect(results.map((r) => r.status).sort()).toEqual([200, 200, 201]);
+    expect(new Set(results.map((r) => r.body.order_id)).size).toBe(1);
+    expect(results.filter((r) => r.body.idempotent_replay)).toHaveLength(2);
     expect(await orderCount(who)).toBe(1);
   });
 });

@@ -171,12 +171,15 @@ export function buildMcpServer(ctx: ServiceContext, userId: string): McpServer {
   tool("place_order", {
     title: "Place the order",
     description:
-      "Places the order for the previewed cart. Call preview_order first, show the user the cart and total, and wait for their explicit yes; never invent, guess or reuse a confirmation id. Pass acknowledgements [\"HIGH_VALUE\"] only if preview_order required it and the user confirmed again. The server enforces all of this: a missing, unknown, expired, used or stale id fails, and the cart, diet, allergens and open status are re-checked.",
+      "Places the order for the previewed cart. Call preview_order first, show the user the cart and total, and wait for their explicit yes; never invent, guess or reuse a confirmation id. Pass acknowledgements [\"HIGH_VALUE\"] only if preview_order required it and the user confirmed again. The server enforces all of this: a missing, unknown, expired or stale id fails, and the cart, diet, allergens and open status are re-checked. Calling again with an id that already placed an order returns that same order with idempotent_replay: true and never creates a second one.",
     input: PlaceOrderInput,
     output: PlacedOutput,
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     run: (a) => placeOrder(ctx, userId, { confirmationId: a.confirmation_id, acknowledgements: a.acknowledgements }),
-    summary: (o) => `Order ${o.order_id} placed: ${money(o.total_paise)}, ETA ${o.eta.minutes} min (expected ${o.expected_delivery_at}).`,
+    summary: (o) =>
+      o.idempotent_replay
+        ? `Order ${o.order_id} was already placed with this confirmation (no new order): ${money(o.total_paise)}, status ${o.status}.`
+        : `Order ${o.order_id} placed: ${money(o.total_paise)}, ETA ${o.eta.minutes} min (expected ${o.expected_delivery_at}).`,
   });
 
   tool("track_order", {

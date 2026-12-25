@@ -76,6 +76,7 @@ describe("MCP server: discovery and auth", () => {
     for (const n of ["search_restaurants", "get_menu", "view_cart", "track_order"]) expect(byName[n]!.annotations?.readOnlyHint, n).toBe(true);
     expect(byName.preview_order!.annotations?.readOnlyHint).toBe(false);
     for (const n of ["place_order", "cancel_order"]) expect(byName[n]!.annotations?.destructiveHint, n).toBe(true);
+    for (const n of ["place_order", "cancel_order"]) expect(byName[n]!.annotations?.idempotentHint, n).toBe(true);
   });
 
   dbIt("no tool takes a user or profile field", async () => {
@@ -308,12 +309,14 @@ describe("MCP server: the full flow", () => {
     expect(ok("cancel_order", await call(c, "cancel_order", { order_id: placed.order_id })).already_cancelled).toBe(true);
   });
 
-  dbIt("cancel after PREPARING is CANCEL_NOT_ALLOWED; a reused confirmation is CONFIRMATION_USED with the order id", async () => {
+  dbIt("cancel after PREPARING is CANCEL_NOT_ALLOWED; a reused confirmation replays the same order", async () => {
     const c = await connect(await tokenFor());
     ok("add_to_cart", await call(c, "add_to_cart", { dish_id: "DTEST02", quantity: 1 }));
     const id = ok("preview_order", await call(c, "preview_order")).confirmation_id;
     const placed = ok("place_order", await call(c, "place_order", { confirmation_id: id }));
-    expect(err(await call(c, "place_order", { confirmation_id: id }), "CONFIRMATION_USED").order_id).toBe(placed.order_id);
+    expect(placed.idempotent_replay).toBe(false);
+    const replay = ok("place_order", await call(c, "place_order", { confirmation_id: id }));
+    expect(replay).toMatchObject({ order_id: placed.order_id, idempotent_replay: true });
     state.advance(15_000); // 3 simulated minutes: PREPARING
     expect(err(await call(c, "cancel_order", { order_id: placed.order_id }), "CANCEL_NOT_ALLOWED").status).toBe("PREPARING");
   });

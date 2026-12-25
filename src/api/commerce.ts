@@ -82,7 +82,9 @@ export function registerCommerceRoutes(router: Router, deps: () => { ctx: Servic
   router.post("/orders", async (req, res) => {
     const { ctx, userId } = await userOf(req);
     const b = parseBody(PlaceBody, req.body);
-    res.status(201).json(await placeOrder(ctx, userId, { confirmationId: b.confirmation_id, acknowledgements: b.acknowledgements }));
+    const placed = await placeOrder(ctx, userId, { confirmationId: b.confirmation_id, acknowledgements: b.acknowledgements });
+    // 201 only when this call created the order; a replay of a used id is 200.
+    res.status(placed.idempotent_replay ? 200 : 201).json(placed);
   });
 
   router.get("/orders/latest", async (req, res) => {

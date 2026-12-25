@@ -91,13 +91,16 @@ export async function consumeConfirmation(
 }
 
 export type PlaceOrderInput ={ confirmationId?: string | null; acknowledgements?: readonly string[] | null };
-export type PlacedOrder = TrackedOrder & { warnings: CartView["warnings"] };
+export type PlacedOrder = TrackedOrder & { warnings: CartView["warnings"]; idempotent_replay: boolean };
 
 // One transaction, holding the cart lock (so parallel calls serialise):
 //   look up the confirmation -> check owner, state, expiry -> re-check the cart against the
 //   current profile, restaurant and prices -> check acknowledgements -> consume it with one
 //   conditional UPDATE -> create the order -> clear the cart.
 // Any failure throws before the UPDATE commits, so nothing is consumed.
+// A used id replays the order it placed (idempotent_replay: true), whatever the cart,
+// clock or acknowledgements are now: a retry never creates a second order. The replay
+// has no warnings, because the cart they described is gone.
 export async function placeOrder(ctx: ServiceContext, userId: string, input: PlaceOrderInput): Promise<PlacedOrder> {
   const rawId = (input.confirmationId ?? "").trim();
   if (!rawId) throw new DomainError("CONFIRMATION_REQUIRED", "A confirmation id from preview_order is required");
@@ -111,8 +114,9 @@ export async function placeOrder(ctx: ServiceContext, userId: string, input: Pla
     // Another user's id is indistinguishable from an unknown one.
     if (!conf || conf.userId !== userId) throw new DomainError("CONFIRMATION_INVALID", "Unknown confirmation id");
     if (conf.status === "USED") {
-      const [order] = await tx.select({ id: orders.id }).from(orders).where(eq(orders.confirmationId, conf.id));
-      throw new DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order", { order_id: order?.id ?? null });
+      const [order] = await tx.select().from(orders).where(eq(orders.confirmationId, conf.id));
+      if (!order) throw new DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order", { order_id: null });
+      return { order, warnings: [], replay: true };
     }
     if (conf.status !== "ACTIVE") throw new DomainError("CONFIRMATION_STALE", "The cart changed or a newer preview exists since this confirmation");
     if (conf.expiresAt.getTime() <= now.getTime()) throw new DomainError("CONFIRMATION_EXPIRED", "This confirmation has expired");
@@ -163,8 +167,8 @@ export async function placeOrder(ctx: ServiceContext, userId: string, input: Pla
     await tx.insert(orderEvents).values({ orderId: order!.id, status: "PLACED", at: now });
     await tx.delete(cartItems).where(eq(cartItems.userId, userId));
     await tx.update(carts).set({ restaurantId: null, updatedAt: now }).where(eq(carts.userId, userId));
-    return { order: order!, warnings: summary.warnings };
+    return { order: order!, warnings: summary.warnings, replay: false };
   });
 
-  return { ...(await trackedView(ctx, ctx.db, placed.order)), warnings: placed.warnings };
+  return { ...(await trackedView(ctx, ctx.db, placed.order)), warnings: placed.warnings, idempotent_replay: placed.replay };
 }

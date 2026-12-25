@@ -186,7 +186,11 @@ const OrderBase = {
 };
 
 export const OrderOutput = z.object(OrderBase);
-export const PlacedOutput = z.object({ ...OrderBase, warnings: z.array(Warning) });
+export const PlacedOutput = z.object({
+  ...OrderBase,
+  warnings: z.array(Warning),
+  idempotent_replay: z.boolean().describe("true when this confirmation id had already placed this order; no new order was created"),
+});
 export const CancelOutput = z.object({ ...OrderBase, already_cancelled: z.boolean() });
 
 // What tools/list publishes. The SDK client validates structuredContent against the output

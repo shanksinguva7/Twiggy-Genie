@@ -88,14 +88,27 @@ describe("placeOrder", () => {
     expect((await placeOrder(state.ctx, two.u, { confirmationId: two.id })).status).toBe("PLACED");
   });
 
-  dbIt("a used id is CONFIRMATION_USED and points at the order it placed", async () => {
+  dbIt("a used id replays the order it placed (idempotent_replay: true) and never creates a second one", async () => {
     const { u, id } = await previewed();
     const order = await placeOrder(state.ctx, u, { confirmationId: id });
+    expect(order.idempotent_replay).toBe(false);
+    // A new cart after placement must not be ordered by replaying the old id.
     await addToCart(state.ctx, u, { dishId: "DTEST02", quantity: 1 });
-    const err = await domainError(placeOrder(state.ctx, u, { confirmationId: id }));
-    expect(err.code).toBe("CONFIRMATION_USED");
-    expect(err.details.order_id).toBe(order.order_id);
+    const replay = await placeOrder(state.ctx, u, { confirmationId: id });
+    expect(replay).toMatchObject({ order_id: order.order_id, total_paise: order.total_paise, idempotent_replay: true });
     expect(await ordersOf(u)).toHaveLength(1);
+    expect((await getCart(state.ctx, u)).lines).toHaveLength(1);
+    // Past the TTL it still replays: the order exists, nothing new is authorised.
+    state.advance(CONFIRMATION_TTL_MS);
+    expect((await placeOrder(state.ctx, u, { confirmationId: id })).order_id).toBe(order.order_id);
+    expect(await ordersOf(u)).toHaveLength(1);
+  });
+
+  dbIt("replaying another user's used id is CONFIRMATION_INVALID, not their order", async () => {
+    const { u, id } = await previewed();
+    await placeOrder(state.ctx, u, { confirmationId: id });
+    const other = await createUser();
+    expect((await domainError(placeOrder(state.ctx, other, { confirmationId: id }))).code).toBe("CONFIRMATION_INVALID");
   });
 
   dbIt("an id from before a cart edit, or superseded by a newer preview, is CONFIRMATION_STALE", async () => {
@@ -153,13 +166,11 @@ describe("placeOrder", () => {
     expect((await placeOrder(state.ctx, u, { confirmationId: p.confirmation_id, acknowledgements: ["HIGH_VALUE"] })).status).toBe("PLACED");
   });
 
-  dbIt("two parallel place calls with the same id: exactly one order, the other is CONFIRMATION_USED", async () => {
+  dbIt("two parallel place calls with the same id: exactly one order, the other replays it", async () => {
     const { u, id } = await previewed();
-    const results = await Promise.allSettled([placeOrder(state.ctx, u, { confirmationId: id }), placeOrder(state.ctx, u, { confirmationId: id })]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(rejected).toHaveLength(1);
-    expect((rejected[0]!.reason as DomainError).code).toBe("CONFIRMATION_USED");
+    const results = await Promise.all([placeOrder(state.ctx, u, { confirmationId: id }), placeOrder(state.ctx, u, { confirmationId: id })]);
+    expect(new Set(results.map((r) => r.order_id)).size).toBe(1);
+    expect(results.map((r) => r.idempotent_replay).sort()).toEqual([false, true]);
     expect(await ordersOf(u)).toHaveLength(1);
   });
 
