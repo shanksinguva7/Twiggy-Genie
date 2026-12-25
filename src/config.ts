@@ -10,10 +10,13 @@ const Port = z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().i
 const unsetIfEmpty = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 
 // Genie's LLM. Only Google AI Studio (Gemini) is wired up; the enum is where another
-// provider would go. The default model is a stable, free-tier Gemini model with function
-// calling (checked against Google's docs on 25 Dec 2026).
+// provider would go. The defaults won the 8-intent comparison on the free tier (25 Dec
+// 2026): gemini-3.5-flash-lite with minimal thinking passed 7/8 with no errors, while
+// gemini-3.6-flash hit 503s, a 429 quota error and timeouts, and gemini-3.8-flash was
+// returning 503 "high demand".
 export const GENIE_PROVIDERS = ["google"] as const;
-export const DEFAULT_GENIE_MODEL = "gemini-3.8-flash";
+export const DEFAULT_GENIE_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GENIE_THINKING_LEVEL = "minimal";
 
 const EnvSchema = z
   .object({
@@ -36,11 +39,14 @@ const EnvSchema = z
     GENIE_PROVIDER: z.preprocess(unsetIfEmpty, z.enum(GENIE_PROVIDERS, { error: `must be one of: ${GENIE_PROVIDERS.join(", ")}` }).default("google")),
     GENIE_MODEL: z.preprocess(
       unsetIfEmpty,
-      z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,99}$/, "must be a model id such as gemini-3.8-flash").default(DEFAULT_GENIE_MODEL),
+      z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,99}$/, "must be a model id such as gemini-3.5-flash-lite").default(DEFAULT_GENIE_MODEL),
     ),
-    // How much the model thinks before answering. Lower is faster; unset = the model's default.
-    // Not every model accepts every level (gemini-3.8-flash has no "minimal").
-    GENIE_THINKING_LEVEL: z.preprocess(unsetIfEmpty, z.enum(["minimal", "low", "medium", "high"], { error: "must be minimal, low, medium or high" }).optional()),
+    // How much the model thinks before answering; lower is faster. Not every model accepts
+    // every level (gemini-3.8-flash has no "minimal"), so set it when changing GENIE_MODEL.
+    GENIE_THINKING_LEVEL: z.preprocess(
+      unsetIfEmpty,
+      z.enum(["minimal", "low", "medium", "high"], { error: "must be minimal, low, medium or high" }).default(DEFAULT_GENIE_THINKING_LEVEL),
+    ),
     // Google AI Studio key. Optional: without it the app runs and Genie answers 503.
     GEMINI_API_KEY: z.preprocess(unsetIfEmpty, z.string().optional()),
     // Where Genie reaches the MCP server. Default: this process over loopback.

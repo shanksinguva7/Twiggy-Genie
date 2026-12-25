@@ -319,13 +319,16 @@ ${LAST_STEP_NOTE}` } : undefined),
     } catch (err) {
       // The provider's message says what it rejected (a schema, a rate limit). The API key
       // travels in a header, never in these messages.
-      const e = err as { name?: string; statusCode?: number; message?: string };
+      const e = err as { name?: string; statusCode?: number; message?: string; lastError?: { statusCode?: number } };
       console.error(`genie: model call failed (${e.name ?? "Error"}${e.statusCode ? ` ${e.statusCode}` : ""}): ${short(String(e.message ?? ""), 500)}`);
-      error = "MODEL_UNAVAILABLE";
+      // A 429 (quota or rate limit, possibly after retries) is worth telling apart from an outage.
+      error = (e.statusCode ?? e.lastError?.statusCode) === 429 ? "MODEL_RATE_LIMITED" : "MODEL_UNAVAILABLE";
     }
 
     if (loopStopped) {
       text = `I keep getting the same error (${loopStopped}), so I've stopped trying. Could you tell me what to change?`;
+    } else if (error === "MODEL_RATE_LIMITED") {
+      text = "Sorry, I've hit my language model's request limit for now. Nothing was ordered. Please try again in a minute.";
     } else if (error) {
       text = "Sorry, I couldn't reach my language model just now. Nothing was ordered. Please try again in a moment.";
     } else if (!text) {

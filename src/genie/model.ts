@@ -4,7 +4,7 @@ import type { Config } from "../config";
 
 export type GenieModel = {
   model: LanguageModel;
-  // e.g. "google:gemini-3.5-flash-lite", recorded on every assistant message.
+  // e.g. "google:gemini-3.5-flash-lite/minimal", recorded on every assistant message.
   modelId: string;
   providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
 };
@@ -19,8 +19,8 @@ export function createGenieModel(
       if (!config.GEMINI_API_KEY) return undefined;
       return {
         model: createGoogleGenerativeAI({ apiKey: config.GEMINI_API_KEY })(config.GENIE_MODEL),
-        modelId: `google:${config.GENIE_MODEL}${config.GENIE_THINKING_LEVEL ? `/${config.GENIE_THINKING_LEVEL}` : ""}`,
-        ...(config.GENIE_THINKING_LEVEL && { providerOptions: { google: { thinkingConfig: { thinkingLevel: config.GENIE_THINKING_LEVEL } } } }),
+        modelId: `google:${config.GENIE_MODEL}/${config.GENIE_THINKING_LEVEL}`,
+        providerOptions: { google: { thinkingConfig: { thinkingLevel: config.GENIE_THINKING_LEVEL } } },
       };
   }
 }

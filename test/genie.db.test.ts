@@ -1,4 +1,5 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4GenerateResult } from "@ai-sdk/provider";
+import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
@@ -15,7 +16,7 @@ import { startServer, type TestServer } from "./helpers/http";
 
 const { state, dbIt, createUser } = useCommerceDb("GENIE AGENT", "genie_messages");
 
-type Step = { tool: string; args?: Record<string, unknown> } | { text: string } | { fail: true } | { wait: Promise<void>; then: Step };
+type Step = { tool: string; args?: Record<string, unknown> } | { text: string } | { fail: true } | { status: number } | { wait: Promise<void>; then: Step };
 const queue: Step[] = [];
 const calls: LanguageModelV4CallOptions[] = [];
 let callId = 0;
@@ -27,6 +28,7 @@ async function respond(step: Step | undefined): Promise<LanguageModelV4GenerateR
     return respond(step.then);
   }
   if ("fail" in step) throw new Error("mock model: scripted failure");
+  if ("status" in step) throw new APICallError({ message: `mock model: HTTP ${step.status}`, url: "https://mock.invalid", requestBodyValues: {}, statusCode: step.status, isRetryable: false });
   const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } };
   if ("text" in step) return { content: [{ type: "text", text: step.text }], finishReason: { unified: "stop", raw: "STOP" }, usage, warnings: [] };
   return {
@@ -298,6 +300,14 @@ describe("Genie: guardrails and failure handling", () => {
     const r = await say(token, "lemon rice");
     expect(r.status).toBe(200);
     expect(r.body.message).toMatchObject({ error: "MODEL_UNAVAILABLE", text: expect.stringMatching(/couldn't reach my language model.*Nothing was ordered/) });
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt("a 429 from the model says it is a request limit, with nothing ordered", async () => {
+    const { id, token } = await tokenFor();
+    queue.push({ status: 429 });
+    const r = await say(token, "lemon rice");
+    expect(r.body.message).toMatchObject({ error: "MODEL_RATE_LIMITED", text: expect.stringMatching(/request limit.*Nothing was ordered/) });
     expect(await ordersOf(id)).toEqual([]);
   });
 

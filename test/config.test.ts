@@ -9,16 +9,17 @@ describe("loadConfig", () => {
       TRUST_PROXY: 0,
       SIM_SPEED: 12,
       GENIE_PROVIDER: "google",
-      GENIE_MODEL: "gemini-3.8-flash",
+      GENIE_MODEL: "gemini-3.5-flash-lite",
+      GENIE_THINKING_LEVEL: "minimal",
     });
   });
 
   it("reads the Genie provider, model, key and MCP URL, treating empty values as unset", () => {
     const url = "postgres://localhost/db";
-    const c = loadConfig({ DATABASE_URL: url, GENIE_MODEL: "gemini-3.5-flash-lite", GEMINI_API_KEY: "k-123", GENIE_MCP_URL: "http://127.0.0.1:3000/mcp" });
-    expect(c).toMatchObject({ GENIE_PROVIDER: "google", GENIE_MODEL: "gemini-3.5-flash-lite", GEMINI_API_KEY: "k-123", GENIE_MCP_URL: "http://127.0.0.1:3000/mcp" });
+    const c = loadConfig({ DATABASE_URL: url, GENIE_MODEL: "gemini-3.8-flash", GENIE_THINKING_LEVEL: "low", GEMINI_API_KEY: "k-123", GENIE_MCP_URL: "http://127.0.0.1:3000/mcp" });
+    expect(c).toMatchObject({ GENIE_PROVIDER: "google", GENIE_MODEL: "gemini-3.8-flash", GENIE_THINKING_LEVEL: "low", GEMINI_API_KEY: "k-123", GENIE_MCP_URL: "http://127.0.0.1:3000/mcp" });
     const blank = loadConfig({ DATABASE_URL: url, GENIE_PROVIDER: "", GENIE_MODEL: " ", GEMINI_API_KEY: "", GENIE_MCP_URL: "" });
-    expect(blank).toMatchObject({ GENIE_PROVIDER: "google", GENIE_MODEL: "gemini-3.8-flash" });
+    expect(blank).toMatchObject({ GENIE_PROVIDER: "google", GENIE_MODEL: "gemini-3.5-flash-lite", GENIE_THINKING_LEVEL: "minimal" });
     expect(blank.GEMINI_API_KEY).toBeUndefined();
     expect(blank.GENIE_MCP_URL).toBeUndefined();
   });
@@ -30,7 +31,7 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ DATABASE_URL: url, GENIE_MCP_URL: "ftp://x" })).toThrow(/GENIE_MCP_URL/);
     expect(() => loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "max" })).toThrow(/GENIE_THINKING_LEVEL/);
     expect(loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "minimal" }).GENIE_THINKING_LEVEL).toBe("minimal");
-    expect(loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "" }).GENIE_THINKING_LEVEL).toBeUndefined();
+    expect(loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "" }).GENIE_THINKING_LEVEL).toBe("minimal");
     let message = "";
     try {
       loadConfig({ DATABASE_URL: url, GENIE_MODEL: "bad model sk-secret-123" });
