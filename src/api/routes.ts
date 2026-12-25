@@ -13,6 +13,8 @@ import { describeIssues, profileFields, ProfileInput, ProfilePatch, profileRespo
 import { DEFAULT_SIM_SPEED } from "../services/simulator";
 import { registerCatalogueRoutes } from "./catalogue";
 import { registerCommerceRoutes } from "./commerce";
+import { createGenie, type GenieDeps } from "../genie/agent";
+import { registerGenieRoutes } from "./genie";
 
 export type ApiDeps = {
   db?: Db;
@@ -20,6 +22,8 @@ export type ApiDeps = {
   evalTokenLimit?: { limit: number; windowMs: number };
   // Order lifecycle speed (SIM_SPEED).
   simSpeed?: number;
+  // Genie's model and MCP endpoint. Without genie, its routes answer 503.
+  genie?: Omit<GenieDeps, "db">;
 };
 
 const BCRYPT_COST = 10;
@@ -65,9 +69,10 @@ const meResponse = (u: AuthUser) => ({
 let dummyHash: Promise<string> | undefined;
 const getDummyHash = () => (dummyHash ??= bcrypt.hash(randomBytes(16).toString("hex"), BCRYPT_COST));
 
-export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 600, windowMs: 60_000 }, simSpeed = DEFAULT_SIM_SPEED }: ApiDeps): Router {
+export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 600, windowMs: 60_000 }, simSpeed = DEFAULT_SIM_SPEED, genie: genieDeps }: ApiDeps): Router {
   const router = Router();
   const auth = db ? createAuth({ db, clock }) : undefined;
+  const genie = db && genieDeps ? createGenie({ db, ...genieDeps }) : undefined;
   const deps = () => {
     if (!db || !auth) throw new HttpError(503, "service_unavailable", "Database is not configured");
     return { db, auth };
@@ -153,6 +158,7 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
   };
   registerCatalogueRoutes(router, serviceDeps);
   registerCommerceRoutes(router, serviceDeps);
+  registerGenieRoutes(router, () => ({ auth: deps().auth, genie, modelId: genieDeps?.modelId }));
 
   return router;
 }

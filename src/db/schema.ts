@@ -6,6 +6,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -228,4 +229,45 @@ export const orderEvents = pgTable(
     at: timestamp("at", { withTimezone: true }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.orderId, t.status] })],
+);
+
+// ---------- Genie (chat agent) ----------
+
+// BROWSING (empty cart), BUILDING_CART, AWAITING_CONFIRMATION (a preview is waiting for
+// the user's yes). The state machine lives in src/genie/agent.ts, not in the model.
+export const genieState = pgEnum("genie_state", ["BROWSING", "BUILDING_CART", "AWAITING_CONFIRMATION"]);
+
+// One conversation per user. The pending confirmation id is kept here so Genie's code, not
+// the model, passes it to place_order; it is bound to this user, single use and expires in
+// 10 minutes, and only works with the user's own token. history is the text-only
+// user/assistant exchange the model sees (tool calls are not replayed).
+export const genieConversations = pgTable("genie_conversations", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  state: genieState("state").notNull().default("BROWSING"),
+  pendingConfirmationId: text("pending_confirmation_id"),
+  // The preview card awaiting a yes (ref, total, required acknowledgements, and whether the
+  // user already gave the first of two yeses for HIGH_VALUE). Never holds the id itself.
+  pendingPreview: jsonb("pending_preview"),
+  history: jsonb("history").notNull().default(sql`'[]'::jsonb`),
+  seenDishes: jsonb("seen_dishes").notNull().default(sql`'[]'::jsonb`),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// What the chat UI shows: each user and assistant message, with the assistant's tool trace,
+// preview card, question options or placed order, and per-turn model usage.
+export const genieMessages = pgTable(
+  "genie_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    text: text("text").notNull(),
+    data: jsonb("data").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("genie_messages_user_id_created_at_idx").on(t.userId, t.createdAt)],
 );

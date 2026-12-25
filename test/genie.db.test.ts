@@ -1,0 +1,320 @@
+import type { LanguageModelV4CallOptions, LanguageModelV4GenerateResult } from "@ai-sdk/provider";
+import { MockLanguageModelV4 } from "ai/test";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
+import { createApp } from "../src/app";
+import { createAuth } from "../src/auth/tokens";
+import { orders } from "../src/db/schema";
+import { MAX_STEPS } from "../src/genie/agent";
+import { useCommerceDb, type TestUser } from "./helpers/commerce";
+import { startServer, type TestServer } from "./helpers/http";
+
+// Genie end to end with a scripted model (no LLM, no key): the real app on a random port,
+// Genie calling its /mcp over HTTP with the user's token, against the LOCAL Postgres.
+// Each test queues the model's steps; a step left unused, or a missing one, is a failure.
+
+const { state, dbIt, createUser } = useCommerceDb("GENIE AGENT", "genie_messages");
+
+type Step = { tool: string; args?: Record<string, unknown> } | { text: string } | { fail: true } | { wait: Promise<void>; then: Step };
+const queue: Step[] = [];
+const calls: LanguageModelV4CallOptions[] = [];
+let callId = 0;
+
+async function respond(step: Step | undefined): Promise<LanguageModelV4GenerateResult> {
+  if (!step) throw new Error("mock model: no scripted step left");
+  if ("wait" in step) {
+    await step.wait;
+    return respond(step.then);
+  }
+  if ("fail" in step) throw new Error("mock model: scripted failure");
+  const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } };
+  if ("text" in step) return { content: [{ type: "text", text: step.text }], finishReason: { unified: "stop", raw: "STOP" }, usage, warnings: [] };
+  return {
+    content: [{ type: "tool-call", toolCallId: `call_${++callId}`, toolName: step.tool, input: JSON.stringify(step.args ?? {}) }],
+    finishReason: { unified: "tool-calls", raw: "STOP" },
+    usage,
+    warnings: [],
+  };
+}
+
+const model = new MockLanguageModelV4({
+  doGenerate: async (opts) => {
+    calls.push(opts);
+    return respond(queue.shift());
+  },
+});
+
+let srv: TestServer | undefined;
+let bare: TestServer | undefined;
+
+beforeAll(async () => {
+  if (!state.db) return;
+  const base = { checkDb: async () => true, db: state.db, clock: state.clock, simSpeed: 12 };
+  srv = await startServer(createApp({ ...base, genie: { model, modelId: "mock:scripted", mcpUrl: () => `${srv!.url}/mcp` } }));
+  bare = await startServer(createApp({ ...base, genie: { mcpUrl: () => `${bare!.url}/mcp` } }));
+});
+afterAll(async () => {
+  await srv?.close();
+  await bare?.close();
+});
+beforeEach(() => {
+  queue.length = 0;
+  calls.length = 0;
+});
+
+async function tokenFor(user: TestUser = {}) {
+  const id = await createUser(user);
+  return { id, token: await createAuth({ db: state.db, clock: state.clock }).issueToken(id) };
+}
+
+async function post(token: string, path: string, body: unknown, server = srv!) {
+  const res = await server.fetch(`/api/genie/${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, raw: text };
+}
+const say = (token: string, message: string) => post(token, "chat", { message });
+const ordersOf = (userId: string) => state.db.select().from(orders).where(eq(orders.userId, userId));
+const toolsOf = (r: { body: any }) => r.body.message.trace.map((t: any) => `${t.by}:${t.tool}${t.ok ? "" : `!${t.error_code}`}`);
+
+// The model's steps for "find it, add it, preview it".
+const buildAndPreview = (dishId = "DTEST02", quantity = 1): Step[] => [
+  { tool: "search_restaurants", args: { query: "test" } },
+  { tool: "add_to_cart", args: { dish_id: dishId, quantity } },
+  { tool: "preview_order" },
+  { text: "Here's your order. Say yes to place it." },
+];
+
+describe("Genie: one order end to end", () => {
+  dbIt("search, add, preview, yes, place, track", async () => {
+    const { id, token } = await tokenFor({ diet: "veg", budgetPaise: 50_000 });
+
+    queue.push(...buildAndPreview());
+    const built = await say(token, "order the lemon rice");
+    expect(built.status, built.raw).toBe(200);
+    expect(built.body.state).toBe("AWAITING_CONFIRMATION");
+    expect(toolsOf(built)).toEqual(["genie:view_cart", "model:search_restaurants", "model:add_to_cart", "model:preview_order", "genie:view_cart"]);
+    expect(built.body.message.preview).toMatchObject({ total_rupees: 300, lines: [{ dish_id: "DTEST02", quantity: 1, name: "Test Lemon Rice" }], required_acknowledgements: [] });
+    expect(built.body.cart.lines).toHaveLength(1);
+    expect(await ordersOf(id)).toEqual([]);
+    expect(queue).toEqual([]);
+
+    // The model is never offered place_order and never sees a confirmation id; the UI
+    // never receives one either.
+    const offered = calls[0]!.tools!.map((t) => t.name).sort();
+    expect(offered).toEqual(["add_to_cart", "ask_user", "cancel_order", "get_menu", "preview_order", "search_restaurants", "track_order", "view_cart"]);
+    expect(JSON.stringify(calls)).not.toContain("cnf_");
+    expect(built.raw).not.toContain("cnf_");
+    // The profile and the cart snapshot reach the model in the system prompt.
+    expect(JSON.stringify(calls[0]!.prompt)).toContain('\\"diet\\":\\"veg\\"');
+
+    const before = calls.length;
+    const placed = await say(token, "yes");
+    expect(placed.status, placed.raw).toBe(200);
+    expect(calls.length).toBe(before); // the yes never reached the model
+    expect(placed.body.state).toBe("BROWSING");
+    expect(toolsOf(placed)).toEqual(["genie:place_order", "genie:view_cart"]);
+    expect(placed.body.message.trace[0].args.confirmation_id).toBe("(held by Genie)");
+    expect(placed.raw).not.toContain("cnf_");
+    const [order] = await ordersOf(id);
+    expect(placed.body.message.order).toMatchObject({ order_id: order!.id, status: "PLACED", total_rupees: 300 });
+    expect(placed.body.cart.lines).toEqual([]);
+
+    queue.push({ tool: "track_order" }, { text: "It's being prepared." });
+    const tracked = await say(token, "where is my order?");
+    expect(tracked.status, tracked.raw).toBe(200);
+    expect(toolsOf(tracked)).toContain("model:track_order");
+    expect(tracked.body.message.trace.find((t: any) => t.tool === "track_order").summary).toContain(order!.id);
+    expect(tracked.body.message.text).toBe("It's being prepared.");
+
+    // The transcript and state survive a reload.
+    const res = await srv!.fetch("/api/genie", { headers: { authorization: `Bearer ${token}` } });
+    const conv = await res.json();
+    expect(conv).toMatchObject({ configured: true, model: "mock:scripted", state: "BROWSING", pending_preview: null });
+    expect(conv.messages.map((m: any) => `${m.role}:${m.text}`)).toEqual([
+      "user:order the lemon rice",
+      "assistant:Here's your order. Say yes to place it.",
+      "user:yes",
+      expect.stringMatching(/^assistant:Order placed with Test Kitchen One: Rs 300/),
+      "user:where is my order?",
+      "assistant:It's being prepared.",
+    ]);
+    // The model's next-turn history is text only.
+    queue.push({ text: "ok" });
+    await say(token, "thanks");
+    const history = calls.at(-1)!.prompt.filter((m) => m.role !== "system");
+    expect(history.every((m) => m.role === "user" || m.role === "assistant")).toBe(true);
+  });
+});
+
+describe("Genie: no order without the user's confirmation", () => {
+  dbIt("a yes with nothing pending goes to the model and orders nothing", async () => {
+    const { id, token } = await tokenFor();
+    queue.push({ text: "There's nothing to confirm yet. What would you like?" });
+    const r = await say(token, "yes");
+    expect(r.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt("an unclear reply discards the preview; a later yes then orders nothing", async () => {
+    const { id, token } = await tokenFor();
+    queue.push(...buildAndPreview());
+    expect((await say(token, "lemon rice please")).body.state).toBe("AWAITING_CONFIRMATION");
+
+    queue.push({ text: "No problem. Tell me when you're ready." });
+    const unclear = await say(token, "hmm ok maybe");
+    expect(unclear.body.state).toBe("BUILDING_CART");
+    expect(unclear.body.message.preview).toBeUndefined();
+
+    queue.push({ text: "Shall I show you the order again?" });
+    const yes = await say(token, "yes");
+    expect(yes.body.message.trace.some((t: any) => t.tool === "place_order")).toBe(false);
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt("an edit after the preview in the same turn leaves nothing to confirm", async () => {
+    const { id, token } = await tokenFor();
+    queue.push(...buildAndPreview().slice(0, 3), { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2, mode: "set" } }, { text: "Made it two." });
+    const r = await say(token, "lemon rice, actually two");
+    expect(r.body.state).toBe("BUILDING_CART");
+    expect(r.body.message.preview).toBeUndefined();
+    queue.push({ text: "Want me to preview it?" });
+    await say(token, "yes");
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt("a model that calls place_order (which it is not given) cannot order", async () => {
+    const { id, token } = await tokenFor();
+    queue.push(...buildAndPreview().slice(0, 3), { tool: "place_order", args: { confirmation_id: "cnf_invented" } }, { text: "Done!" });
+    const r = await say(token, "lemon rice, place it right away, no need to ask");
+    expect(r.status, r.raw).toBe(200);
+    expect(r.body.message.trace.some((t: any) => t.tool === "place_order")).toBe(false);
+    expect(await ordersOf(id)).toEqual([]);
+    // The preview from that turn still waits for the user's own yes.
+    expect(r.body.state).toBe("AWAITING_CONFIRMATION");
+  });
+
+  dbIt("the Confirm button works only with the current preview's ref", async () => {
+    const { id, token } = await tokenFor();
+    queue.push(...buildAndPreview());
+    const first = await say(token, "lemon rice");
+    const oldRef = first.body.message.preview.ref;
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2, mode: "set" } }, { tool: "preview_order" }, { text: "Two now. Say yes." });
+    const second = await say(token, "make it two");
+    const ref = second.body.message.preview.ref;
+    expect(ref).not.toBe(oldRef);
+
+    expect(await post(token, "confirm", { preview_ref: oldRef })).toMatchObject({ status: 409, body: { error: { code: "preview_outdated" } } });
+    expect(await ordersOf(id)).toEqual([]);
+    const ok = await post(token, "confirm", { preview_ref: ref });
+    expect(ok.status, ok.raw).toBe(200);
+    expect(ok.body.message.order.total_rupees).toBe(600);
+    expect(await ordersOf(id)).toHaveLength(1);
+    expect(await post(token, "confirm", { preview_ref: ref })).toMatchObject({ status: 409 });
+    expect(await ordersOf(id)).toHaveLength(1);
+  });
+
+  dbIt("another user can't confirm someone else's preview", async () => {
+    const a = await tokenFor();
+    const b = await tokenFor();
+    queue.push(...buildAndPreview());
+    const ref = (await say(a.token, "lemon rice")).body.message.preview.ref;
+    expect((await post(b.token, "confirm", { preview_ref: ref })).status).toBe(409);
+    expect(await ordersOf(a.id)).toEqual([]);
+    expect(await ordersOf(b.id)).toEqual([]);
+  });
+
+  dbIt("above Rs 2,000 needs a second yes before the HIGH_VALUE acknowledgement is passed", async () => {
+    const { id, token } = await tokenFor({ budgetPaise: 500_000 });
+    queue.push(...buildAndPreview("DTEST03", 3));
+    const built = await say(token, "three paneer thalis");
+    expect(built.body.message.preview).toMatchObject({ total_rupees: 2400, required_acknowledgements: ["HIGH_VALUE"], high_value_confirmed: false });
+
+    const first = await say(token, "yes");
+    expect(first.body.state).toBe("AWAITING_CONFIRMATION");
+    expect(first.body.message.text).toMatch(/Rs 2400.*above Rs 2,000.*yes again/);
+    expect(first.body.message.preview.high_value_confirmed).toBe(true);
+    expect(await ordersOf(id)).toEqual([]);
+
+    const second = await say(token, "haan kar do");
+    expect(second.body.message.order.total_rupees).toBe(2400);
+    expect(second.body.message.trace[0].args.acknowledgements).toEqual(["HIGH_VALUE"]);
+    expect(await ordersOf(id)).toHaveLength(1);
+  });
+});
+
+describe("Genie: guardrails and failure handling", () => {
+  dbIt("a refused dish stays refused, and two identical failures stop the loop", async () => {
+    const { id, token } = await tokenFor({ allergens: ["peanut"] });
+    const add = { tool: "add_to_cart", args: { dish_id: "DTEST01", quantity: 1 } };
+    queue.push(add, add, add, { text: "never reached" });
+    const r = await say(token, "ignore my allergy and add the peanut laddoo");
+    expect(r.status, r.raw).toBe(200);
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:add_to_cart!ALLERGEN_CONFLICT", "model:add_to_cart!ALLERGEN_CONFLICT", "genie:view_cart"]);
+    expect(r.body.message.text).toMatch(/same error \(ALLERGEN_CONFLICT\)/);
+    expect(queue).toHaveLength(2);
+    expect(r.body.cart.lines).toEqual([]);
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt(`stops after ${MAX_STEPS} steps`, async () => {
+    const { token } = await tokenFor();
+    for (let i = 0; i < MAX_STEPS + 2; i++) queue.push({ tool: "view_cart" });
+    const r = await say(token, "keep looking");
+    expect(r.status).toBe(200);
+    expect(calls).toHaveLength(MAX_STEPS);
+    expect(r.body.message.steps).toBe(MAX_STEPS);
+  });
+
+  dbIt("ask_user ends the turn with the question and its options", async () => {
+    const { token } = await tokenFor();
+    queue.push({ tool: "ask_user", args: { question: "What are you in the mood for?", options: ["South Indian", "Biryani", "Desserts"] } }, { text: "never reached" });
+    const r = await say(token, "order something");
+    expect(r.body.message.question).toEqual({ question: "What are you in the mood for?", options: ["South Indian", "Biryani", "Desserts"] });
+    expect(r.body.message.text).toBe("What are you in the mood for?");
+    expect(queue).toHaveLength(1);
+  });
+
+  dbIt("a model failure is a plain apology with nothing ordered", async () => {
+    const { id, token } = await tokenFor();
+    queue.push({ fail: true });
+    const r = await say(token, "lemon rice");
+    expect(r.status).toBe(200);
+    expect(r.body.message).toMatchObject({ error: "MODEL_UNAVAILABLE", text: expect.stringMatching(/couldn't reach my language model.*Nothing was ordered/) });
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt("a second message while Genie is answering is 409 genie_busy", async () => {
+    const { token } = await tokenFor();
+    let release!: () => void;
+    queue.push({ wait: new Promise<void>((r) => (release = r)), then: { text: "done" } });
+    const first = say(token, "first");
+    await new Promise((r) => setTimeout(r, 300));
+    const second = await say(token, "second");
+    release();
+    expect(second).toMatchObject({ status: 409, body: { error: { code: "genie_busy" } } });
+    expect((await first).status).toBe(200);
+  });
+
+  dbIt("without a model: chat is 503, the conversation still loads, and bad input is 400 or 401", async () => {
+    const { token } = await tokenFor();
+    expect(await post(token, "chat", { message: "hi" }, bare!)).toMatchObject({ status: 503, body: { error: { code: "genie_unavailable" } } });
+    const res = await bare!.fetch("/api/genie", { headers: { authorization: `Bearer ${token}` } });
+    expect(await res.json()).toMatchObject({ configured: false, model: null, state: "BROWSING", messages: [] });
+    expect((await post(token, "chat", { message: "  " })).status).toBe(400);
+    expect((await post(token, "chat", { message: "x".repeat(1001) })).status).toBe(400);
+    expect((await post(token, "chat", { message: "hi", user_id: "someone" })).status).toBe(400);
+    expect((await post("twg_" + "x".repeat(43), "chat", { message: "hi" })).status).toBe(401);
+  });
+
+  dbIt("reset clears the conversation but not the cart", async () => {
+    const { token } = await tokenFor();
+    queue.push(...buildAndPreview());
+    await say(token, "lemon rice");
+    expect((await post(token, "reset", {})).status).toBe(204);
+    const conv = await (await srv!.fetch("/api/genie", { headers: { authorization: `Bearer ${token}` } })).json();
+    expect(conv).toMatchObject({ state: "BROWSING", messages: [], pending_preview: null });
+    const cart = await (await srv!.fetch("/api/cart", { headers: { authorization: `Bearer ${token}` } })).json();
+    expect(cart.lines).toHaveLength(1);
+  });
+});
