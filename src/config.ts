@@ -7,6 +7,13 @@ import { DEFAULT_SIM_SPEED } from "./services/simulator";
 
 // An empty PORT= line means "unset", not port 0.
 const Port = z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(65535).optional());
+const unsetIfEmpty = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
+// Genie's LLM. Only Google AI Studio (Gemini) is wired up; the enum is where another
+// provider would go. The default model is a stable, free-tier Gemini model with function
+// calling (checked against Google's docs on 25 Dec 2026).
+export const GENIE_PROVIDERS = ["google"] as const;
+export const DEFAULT_GENIE_MODEL = "gemini-3.8-flash";
 
 const EnvSchema = z
   .object({
@@ -26,6 +33,15 @@ const EnvSchema = z
       (v) => (v === "" ? undefined : v),
       z.coerce.number({ error: "must be a number" }).gt(0, "must be greater than 0").max(1000, "must be at most 1000").default(DEFAULT_SIM_SPEED),
     ),
+    GENIE_PROVIDER: z.preprocess(unsetIfEmpty, z.enum(GENIE_PROVIDERS, { error: `must be one of: ${GENIE_PROVIDERS.join(", ")}` }).default("google")),
+    GENIE_MODEL: z.preprocess(
+      unsetIfEmpty,
+      z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,99}$/, "must be a model id such as gemini-3.8-flash").default(DEFAULT_GENIE_MODEL),
+    ),
+    // Google AI Studio key. Optional: without it the app runs and Genie answers 503.
+    GEMINI_API_KEY: z.preprocess(unsetIfEmpty, z.string().optional()),
+    // Where Genie reaches the MCP server. Default: this process over loopback.
+    GENIE_MCP_URL: z.preprocess(unsetIfEmpty, z.url({ protocol: /^https?$/, error: "must be an http(s) URL" }).optional()),
   })
   .transform(({ PORT, WEBSITES_PORT, ...rest }) => ({ ...rest, PORT: PORT ?? WEBSITES_PORT ?? 3000 }));
 

@@ -8,7 +8,33 @@ describe("loadConfig", () => {
       PORT: 3000,
       TRUST_PROXY: 0,
       SIM_SPEED: 12,
+      GENIE_PROVIDER: "google",
+      GENIE_MODEL: "gemini-3.8-flash",
     });
+  });
+
+  it("reads the Genie provider, model, key and MCP URL, treating empty values as unset", () => {
+    const url = "postgres://localhost/db";
+    const c = loadConfig({ DATABASE_URL: url, GENIE_MODEL: "gemini-3.5-flash-lite", GEMINI_API_KEY: "k-123", GENIE_MCP_URL: "http://127.0.0.1:3000/mcp" });
+    expect(c).toMatchObject({ GENIE_PROVIDER: "google", GENIE_MODEL: "gemini-3.5-flash-lite", GEMINI_API_KEY: "k-123", GENIE_MCP_URL: "http://127.0.0.1:3000/mcp" });
+    const blank = loadConfig({ DATABASE_URL: url, GENIE_PROVIDER: "", GENIE_MODEL: " ", GEMINI_API_KEY: "", GENIE_MCP_URL: "" });
+    expect(blank).toMatchObject({ GENIE_PROVIDER: "google", GENIE_MODEL: "gemini-3.8-flash" });
+    expect(blank.GEMINI_API_KEY).toBeUndefined();
+    expect(blank.GENIE_MCP_URL).toBeUndefined();
+  });
+
+  it("rejects an unknown provider, a malformed model id or MCP URL, without echoing values", () => {
+    const url = "postgres://localhost/db";
+    expect(() => loadConfig({ DATABASE_URL: url, GENIE_PROVIDER: "openai" })).toThrow(/GENIE_PROVIDER: must be one of: google/);
+    expect(() => loadConfig({ DATABASE_URL: url, GENIE_MODEL: "gemini 3 flash" })).toThrow(/GENIE_MODEL/);
+    expect(() => loadConfig({ DATABASE_URL: url, GENIE_MCP_URL: "ftp://x" })).toThrow(/GENIE_MCP_URL/);
+    let message = "";
+    try {
+      loadConfig({ DATABASE_URL: url, GENIE_MODEL: "bad model sk-secret-123" });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).not.toContain("sk-secret-123");
   });
 
   it("parses SIM_SPEED as a positive number (decimals allowed) and rejects junk", () => {
