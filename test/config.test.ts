@@ -28,6 +28,9 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ DATABASE_URL: url, GENIE_PROVIDER: "openai" })).toThrow(/GENIE_PROVIDER: must be one of: google/);
     expect(() => loadConfig({ DATABASE_URL: url, GENIE_MODEL: "gemini 3 flash" })).toThrow(/GENIE_MODEL/);
     expect(() => loadConfig({ DATABASE_URL: url, GENIE_MCP_URL: "ftp://x" })).toThrow(/GENIE_MCP_URL/);
+    expect(() => loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "max" })).toThrow(/GENIE_THINKING_LEVEL/);
+    expect(loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "minimal" }).GENIE_THINKING_LEVEL).toBe("minimal");
+    expect(loadConfig({ DATABASE_URL: url, GENIE_THINKING_LEVEL: "" }).GENIE_THINKING_LEVEL).toBeUndefined();
     let message = "";
     try {
       loadConfig({ DATABASE_URL: url, GENIE_MODEL: "bad model sk-secret-123" });

@@ -38,6 +38,9 @@ const EnvSchema = z
       unsetIfEmpty,
       z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,99}$/, "must be a model id such as gemini-3.8-flash").default(DEFAULT_GENIE_MODEL),
     ),
+    // How much the model thinks before answering. Lower is faster; unset = the model's default.
+    // Not every model accepts every level (gemini-3.8-flash has no "minimal").
+    GENIE_THINKING_LEVEL: z.preprocess(unsetIfEmpty, z.enum(["minimal", "low", "medium", "high"], { error: "must be minimal, low, medium or high" }).optional()),
     // Google AI Studio key. Optional: without it the app runs and Genie answers 503.
     GEMINI_API_KEY: z.preprocess(unsetIfEmpty, z.string().optional()),
     // Where Genie reaches the MCP server. Default: this process over loopback.

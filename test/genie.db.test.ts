@@ -40,7 +40,10 @@ async function respond(step: Step | undefined): Promise<LanguageModelV4GenerateR
 const model = new MockLanguageModelV4({
   doGenerate: async (opts) => {
     calls.push(opts);
-    return respond(queue.shift());
+    const step = queue.shift();
+    // Like a real model, no tool calls when the step offers no tools.
+    if (!opts.tools?.length && step && "tool" in step) return respond({ text: "(no tools on the last step)" });
+    return respond(step);
   },
 });
 
@@ -264,6 +267,20 @@ describe("Genie: guardrails and failure handling", () => {
     expect(r.status).toBe(200);
     expect(calls).toHaveLength(MAX_STEPS);
     expect(r.body.message.steps).toBe(MAX_STEPS);
+    // Only the last step is offered no tools (and told to reply), so it has to answer in text.
+    expect(calls.map((c) => c.tools?.length ?? 0)).toEqual([...Array(MAX_STEPS - 1).fill(8), 0]);
+    expect(JSON.stringify(calls.at(-1)!.prompt[0])).toContain("used all your tool calls");
+    expect(JSON.stringify(calls.at(-2)!.prompt[0])).not.toContain("used all your tool calls");
+    expect(r.body.message.text).toBe("(no tools on the last step)");
+  });
+
+  dbIt("the text of a forced last step becomes the reply", async () => {
+    const { token } = await tokenFor();
+    for (let i = 0; i < MAX_STEPS - 1; i++) queue.push({ tool: "search_restaurants", args: { query: "unicorn stew" } });
+    queue.push({ text: "There's no unicorn stew in Bengaluru. Want something else?" });
+    const r = await say(token, "unicorn stew please");
+    expect(r.body.message.text).toBe("There's no unicorn stew in Bengaluru. Want something else?");
+    expect(queue).toEqual([]);
   });
 
   dbIt("ask_user ends the turn with the question and its options", async () => {

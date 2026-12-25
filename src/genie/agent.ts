@@ -60,6 +60,7 @@ export type GenieDeps = {
   // Undefined when no API key is configured: chat answers 503, confirming still works.
   model?: LanguageModel;
   modelId?: string;
+  providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
   // Resolved per turn, so tests can point it at a server started on a random port.
   mcpUrl: () => string;
   turnTimeoutMs?: number;
@@ -72,6 +73,7 @@ const TURN_TIMEOUT_MS = 45_000;
 const HISTORY_LIMIT = 16;
 const SEEN_LIMIT = 30;
 export const MAX_MESSAGE_LENGTH = 1000;
+const LAST_STEP_NOTE = "You have used all your tool calls for this turn. Reply to the user now in 1 to 3 sentences: say what you found or what isn't available, and suggest one next step.";
 
 type SeenDish = { id: string; name: string; price_rupees: number; spice_level: number; restaurant_id: string };
 type Conversation = typeof genieConversations.$inferSelect;
@@ -280,6 +282,7 @@ export function createGenie(deps: GenieDeps) {
     });
 
     const history = conv.history as ModelMessage[];
+    const system = systemPrompt({ profile: profileResponse(user), cart: cartForPrompt(before.ok ? before.data : null), seenDishes: seen });
     const started = Date.now();
     let text = "";
     let question: MessageData["question"];
@@ -289,13 +292,20 @@ export function createGenie(deps: GenieDeps) {
     try {
       const result = await generateText({
         model,
-        system: systemPrompt({ profile: profileResponse(user), cart: cartForPrompt(before.ok ? before.data : null), seenDishes: seen }),
+        system,
         messages: [...history, { role: "user", content: userText }],
         tools,
         temperature: 0,
+        ...(deps.providerOptions && { providerOptions: deps.providerOptions }),
         maxRetries: 2,
         timeout: deps.turnTimeoutMs ?? TURN_TIMEOUT_MS,
         stopWhen: [stepCountIs(MAX_STEPS), hasToolCall("ask_user"), () => loopStopped !== null],
+        // The last allowed step has no tools at all, so a turn that runs long still ends with
+        // a reply (seen with Gemini when a dish doesn't exist in the city). toolChoice "none"
+        // alone isn't enough: Gemini sometimes calls a tool anyway.
+        prepareStep: ({ stepNumber }) => (stepNumber === MAX_STEPS - 1 ? { activeTools: [], system: `${system}
+
+${LAST_STEP_NOTE}` } : undefined),
       });
       steps = result.steps.length;
       text = result.text.trim();
@@ -307,8 +317,10 @@ export function createGenie(deps: GenieDeps) {
       }
       usage = { input_tokens: result.totalUsage.inputTokens ?? 0, output_tokens: result.totalUsage.outputTokens ?? 0 };
     } catch (err) {
-      const e = err as { name?: string; statusCode?: number };
-      console.error(`genie: model call failed (${e.name ?? "Error"}${e.statusCode ? ` ${e.statusCode}` : ""})`);
+      // The provider's message says what it rejected (a schema, a rate limit). The API key
+      // travels in a header, never in these messages.
+      const e = err as { name?: string; statusCode?: number; message?: string };
+      console.error(`genie: model call failed (${e.name ?? "Error"}${e.statusCode ? ` ${e.statusCode}` : ""}): ${short(String(e.message ?? ""), 500)}`);
       error = "MODEL_UNAVAILABLE";
     }
 
