@@ -1,0 +1,242 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { api, ApiError, type Cart, type Conversation, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
+
+const SUGGESTIONS = ["Order something spicy under ₹300 that arrives in 30 minutes", "Show me South Indian places nearby", "Where is my order?"];
+
+export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: () => void }) {
+  const [conv, setConv] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<GenieMessage[]>([]);
+  const [pending, setPending] = useState<PreviewCard | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editHint, setEditHint] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api<Conversation>("/genie")
+      .then((c) => {
+        setConv(c);
+        setMessages(c.messages);
+        setPending(c.state === "AWAITING_CONFIRMATION" ? c.pending_preview : null);
+      })
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Could not load the conversation"));
+  }, []);
+
+  // A block body: newer browsers return a Promise from scrollIntoView, which React would
+  // otherwise take for a cleanup function.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages, busy]);
+
+  function apply(r: TurnResult) {
+    setMessages((m) => [...m, r.message]);
+    setPending(r.state === "AWAITING_CONFIRMATION" ? (r.message.preview ?? null) : null);
+    if (r.cart) onCart(r.cart);
+    if (r.message.order || r.message.trace?.some((t) => t.ok && (t.tool === "cancel_order" || t.tool === "track_order"))) onOrder();
+  }
+
+  async function run(userText: string, call: () => Promise<TurnResult>) {
+    setError(null);
+    setEditHint(false);
+    setBusy(true);
+    setMessages((m) => [...m, { id: `local-${Date.now()}`, role: "user", text: userText, created_at: new Date().toISOString() }]);
+    try {
+      apply(await call());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not reach Genie. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+      input.current?.focus();
+    }
+  }
+
+  const send = (t: string) => {
+    const message = t.trim();
+    if (!message || busy) return;
+    setDraft("");
+    void run(message, () => api<TurnResult>("/genie/chat", { body: { message } }));
+  };
+  const confirm = (ref: string) => void run("Confirm", () => api<TurnResult>("/genie/confirm", { body: { preview_ref: ref } }));
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    send(draft);
+  }
+  function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send(draft);
+    }
+  }
+
+  const disabled = busy || conv?.configured === false;
+  return (
+    <section className="chat card" aria-label="Chat with Genie">
+      {conv?.configured === false && <p className="banner">Genie has no language model configured yet (GEMINI_API_KEY is not set), so chat is off. The cart and tracking still work.</p>}
+      <div className="messages">
+        {messages.length === 0 && conv && (
+          <div className="empty">
+            <p>Tell Genie what you feel like eating. It checks your diet and allergies, builds the cart, and orders only after you say yes.</p>
+            <div className="options">
+              {SUGGESTIONS.map((s) => (
+                <button key={s} disabled={disabled} onClick={() => send(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <Message
+            key={m.id}
+            m={m}
+            latest={i === messages.length - 1}
+            pendingRef={pending?.ref ?? null}
+            busy={disabled}
+            onOption={send}
+            onConfirm={confirm}
+            onEdit={() => {
+              setEditHint(true);
+              input.current?.focus();
+            }}
+            onTrack={() => send("Where is my order?")}
+          />
+        ))}
+        {busy && <div className="msg assistant thinking">Genie is thinking…</div>}
+        <div ref={end} />
+      </div>
+      {error && <p className="error">{error}</p>}
+      <form className="composer" onSubmit={submit}>
+        <textarea
+          ref={input}
+          rows={1}
+          value={draft}
+          disabled={conv?.configured === false}
+          placeholder={editHint ? "What would you like to change? (e.g. make it two)" : pending ? 'Say "yes" to place the order, or tell Genie what to change' : "Message Genie…"}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKey}
+          maxLength={1000}
+          aria-label="Message"
+        />
+        <button className="primary" disabled={disabled || !draft.trim()}>
+          Send
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function Message(props: {
+  m: GenieMessage;
+  latest: boolean;
+  pendingRef: string | null;
+  busy: boolean;
+  onOption: (s: string) => void;
+  onConfirm: (ref: string) => void;
+  onEdit: () => void;
+  onTrack: () => void;
+}) {
+  const { m } = props;
+  return (
+    <div className={`msg ${m.role}${m.error ? " failed" : ""}`}>
+      <div className="bubble">{m.text}</div>
+      {m.preview && <Preview p={m.preview} current={m.preview.ref === props.pendingRef && props.latest} busy={props.busy} onConfirm={props.onConfirm} onEdit={props.onEdit} />}
+      {m.order && (
+        <div className="order-card">
+          <div>
+            <strong>Order placed</strong> · {m.order.restaurant}
+          </div>
+          <div className="muted">
+            ₹{m.order.total_rupees} · about {m.order.eta_minutes} min · id {m.order.order_id.slice(0, 8)}
+          </div>
+          <button disabled={props.busy} onClick={props.onTrack}>
+            Track order
+          </button>
+        </div>
+      )}
+      {m.question && props.latest && (
+        <div className="options">
+          {m.question.options.map((o) => (
+            <button key={o} disabled={props.busy} onClick={() => props.onOption(o)}>
+              {o}
+            </button>
+          ))}
+        </div>
+      )}
+      {m.trace && m.trace.length > 0 && <Trace trace={m.trace} latency={m.latency_ms} />}
+    </div>
+  );
+}
+
+function Preview({ p, current, busy, onConfirm, onEdit }: { p: PreviewCard; current: boolean; busy: boolean; onConfirm: (ref: string) => void; onEdit: () => void }) {
+  const highValue = p.required_acknowledgements.includes("HIGH_VALUE");
+  return (
+    <div className={`preview${current ? "" : " stale"}`}>
+      <div className="preview-head">
+        <strong>{p.restaurant?.name ?? "Your order"}</strong>
+        {p.eta_minutes !== null && <span className="muted">about {p.eta_minutes} min</span>}
+      </div>
+      <ul>
+        {p.lines.map((l) => (
+          <li key={l.dish_id}>
+            <span>
+              {l.quantity} × {l.name}
+            </span>
+            <span>₹{l.line_total_rupees}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="total">
+        <span>Total</span>
+        <span>₹{p.total_rupees}</span>
+      </div>
+      {p.warnings.map((w) => (
+        <p key={w.code} className="note">
+          {w.message}
+        </p>
+      ))}
+      {highValue && <p className="note strong">{p.high_value_confirmed ? "Above ₹2,000: confirm once more to place it." : "Above ₹2,000: you'll be asked to confirm twice."}</p>}
+      {current ? (
+        <div className="actions">
+          <button className="primary" disabled={busy} onClick={() => onConfirm(p.ref)}>
+            {highValue && p.high_value_confirmed ? "Confirm again" : "Confirm"}
+          </button>
+          <button disabled={busy} onClick={onEdit}>
+            Edit
+          </button>
+        </div>
+      ) : (
+        <p className="muted small">This preview is no longer active.</p>
+      )}
+    </div>
+  );
+}
+
+function Trace({ trace, latency }: { trace: TraceEntry[]; latency?: number }) {
+  const count = (by: TraceEntry["by"], label: string) => {
+    const n = trace.filter((t) => t.by === by).length;
+    return n ? `${n} ${label} call${n === 1 ? "" : "s"}` : "";
+  };
+  const label = [count("model", "model"), count("genie", "app")].filter(Boolean).join(", ");
+  return (
+    <details className="trace">
+      <summary>
+        {label}
+        {latency !== undefined && ` · ${(latency / 1000).toFixed(1)} s`}
+      </summary>
+      <ol>
+        {trace.map((t, i) => (
+          <li key={i} className={t.ok ? "" : "bad"}>
+            <div>
+              <span className={`by ${t.by}`}>{t.by === "model" ? "model" : "app"}</span> <code>{t.tool}</code> {t.ok ? "✓" : <span className="code">{t.error_code}</span>}
+            </div>
+            {Object.keys(t.args).length > 0 && <code className="args">{JSON.stringify(t.args)}</code>}
+            {t.summary && <div className="muted small">{t.summary}</div>}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
