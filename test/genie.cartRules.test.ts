@@ -41,10 +41,13 @@ describe("at most 10 of one dish", () => {
     expect(tooManyOfOne("order 15 x dosa and 12 idli")).toBe(15);
     expect(tooManyOfOne("I want 20 plates of biryani")).toBe(20);
     expect(tooManyOfOne("15 biryani chahiye")).toBe(15);
+    expect(tooManyOfOne("make it 15")).toBe(15);
+    expect(tooManyOfOne("set the dosa to 12 please")).toBe(12);
+    expect(tooManyOfOne("ok add 20")).toBe(20);
   });
 
   it("money, time, people and counts up to 10 are not a count above the limit", () => {
-    for (const m of ["biryani under 300", "dosa in 30 minutes", "under 150 rupees", "Rs 250 pulao", "₹300 thali", "for 12 people", "300 se kam", "10 paneer biryanis", "budget 500 for biryani", "rated 45 stars", "DTEST02"]) {
+    for (const m of ["biryani under 300", "dosa in 30 minutes", "under 150 rupees", "Rs 250 pulao", "₹300 thali", "for 12 people", "300 se kam", "10 paneer biryanis", "budget 500 for biryani", "rated 45 stars", "DTEST02", "make it 10", "my budget is 500", "change the limit to 300", "make it under 300"]) {
       expect(tooManyOfOne(m), m).toBeNull();
     }
   });

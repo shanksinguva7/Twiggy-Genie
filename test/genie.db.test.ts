@@ -496,6 +496,24 @@ describe("Genie: the user picks every dish", () => {
     expect(picked.body.message.trace[1].args).toMatchObject({ dish_id: "DTEST11", replace_cart: true });
     expect(picked.body.cart.lines.map((l: any) => l.dish_id)).toEqual(["DTEST11"]);
     expect(picked.body.state).toBe("AWAITING_CONFIRMATION");
+    // The label's ETA is the dish's own, the one the preview shows.
+    const labelMinutes = Number(/(\d+) min$/.exec(offered.body.message.question.options[0])![1]);
+    expect(labelMinutes).toBe(picked.body.message.preview.eta_minutes);
+  });
+
+  dbIt("after a second search that finds nothing, code finds alternatives for the model to offer", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    queue.push(
+      { tool: "search_restaurants", args: { query: "unicorn stew" } },
+      { tool: "search_restaurants", args: { query: "unicorn" } },
+      { text: "No unicorn stew here." },
+    );
+    const r = await say(token, "unicorn stew please");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:search_restaurants", "model:search_restaurants", "genie:search_restaurants", "genie:view_cart"]);
+    expect(r.body.message.trace[3].args).toEqual({ limit: 6 });
+    const shown = JSON.stringify(calls.at(-1)!.prompt);
+    expect(shown).toContain("Two searches found nothing for what the user asked. Stop searching.");
+    expect(shown).toMatch(/"alternatives":\[\{"id":"R/);
   });
 
   dbIt("a dish from another restaurant that the user didn't pick never replaces the cart", async () => {

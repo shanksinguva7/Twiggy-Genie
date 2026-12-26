@@ -59,10 +59,15 @@ const NOT_A_COUNT_AFTER = new Set([
 ]);
 const NOT_A_COUNT_BEFORE = new Set(["under", "below", "less", "budget", "upto", "limit", "within", "than", "rs", "rs.", "inr", "in", "by", "at", "around", "about", "max", "maximum", "over", "above", "rated", "rating"]);
 
+// A count that ends an edit of the cart: "make it 15", "set it to 12", "add 20 please".
+const EDIT_TO_COUNT =
+  /\b(?:make|set|change|increase|bump|update|add|order|want|need)\s+(?:(?:it|that|them|this|those|these|mine|the\s+(?!limit|budget|total|max|price)\w+)\s+)?(?:up\s+)?(?:to\s+)?(\d{1,3})\s*(?:please|pls)?[.!]*\s*$/i;
+
 // The largest count of one dish above the limit that the message asks for ("15 paneer
-// tikka", "15 x dosa", "15 plates of biryani"), or null when there is none.
+// tikka", "15 x dosa", "15 plates of biryani", "make it 15"), or null when there is none.
 export function tooManyOfOne(text: string): number | null {
-  let most: number | null = null;
+  const edit = EDIT_TO_COUNT.exec(text);
+  let most: number | null = edit && Number(edit[1]) > MAX_PER_DISH ? Number(edit[1]) : null;
   for (const m of text.matchAll(/(?<![\w₹.,])(\d{1,3})\s*(?:x\s*)?([a-z]+)/gi)) {
     const n = Number(m[1]);
     if (n <= MAX_PER_DISH) continue;

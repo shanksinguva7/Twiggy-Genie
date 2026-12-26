@@ -197,7 +197,9 @@ function rememberDishes(seen: SeenDish[], data: Record<string, any>, tool: strin
       veg_type: d.veg_type,
       allergens: d.allergens ?? null,
       rating: r?.rating,
-      eta_min: r?.eta_min ?? null,
+      // The dish's own ETA (what its preview will show); a restaurant's eta_min is the
+      // fastest of its dishes.
+      eta_min: d.eta?.minutes ?? r?.eta_min ?? null,
       orderable: r?.orderable,
     });
   if (tool === "search_restaurants") for (const r of data.restaurants ?? []) for (const d of r.dishes ?? []) add(d, r);
@@ -364,6 +366,7 @@ export function createGenie(deps: GenieDeps) {
     // More of one dish than an order takes, asked for in the message or tried by the model.
     let perDishAsked = tooManyOfOne(userText);
     let perDishHit = perDishAsked !== null;
+    let emptySearches = 0;
 
     const before = await call("view_cart", {});
     // Dishes in the cart may be edited ("make it two") without being picked again.
@@ -413,6 +416,16 @@ export function createGenie(deps: GenieDeps) {
             return { error: { code: r.error.code, message: r.error.message, hint: r.error.hint } };
           }
           seen = rememberDishes(seen, r.data, info.name);
+          // A second search that finds nothing: code searches once without the query (still
+          // within the profile and limits), so the model offers real alternatives instead of
+          // searching on or replying with only "not available".
+          if (info.name === "search_restaurants" && !r.data.restaurants?.length && ++emptySearches === 2) {
+            const alt = await call("search_restaurants", narrowSearch(limits, "search_restaurants", { limit: 6 }));
+            if (alt.ok && alt.data.restaurants?.length) {
+              seen = rememberDishes(seen, alt.data, "search_restaurants");
+              return { ...(compactForModel(r.data) as object), alternatives: compactForModel(alt.data.restaurants), next_step: NOTHING_FOUND_STEP };
+            }
+          }
           if (info.name === "preview_order") {
             pendingId = String(r.data.confirmation_id);
             preview = r.data;
@@ -717,6 +730,8 @@ export type Genie = ReturnType<typeof createGenie>;
 const UNGROUNDED_RETRIES = 1;
 const USER_LIMIT_HINT =
   'Change the cart to fit: fewer portions, or offer the user cheaper or faster dishes with offer_dishes. If nothing fits, say so and ask with ask_user whether to change the limit, offering for example "Raise my limit to Rs 200" as one option.';
+const NOTHING_FOUND_STEP =
+  "Two searches found nothing for what the user asked. Stop searching. Say in one sentence what isn't available, then offer up to 4 of these alternatives (open now, within the user's profile and limits) with offer_dishes.";
 const PER_DISH_HINT = `Tell the user an order takes at most ${MAX_PER_DISH} of one dish, and ask whether to add ${MAX_PER_DISH}. Don't add ${MAX_PER_DISH} without saying so.`;
 const NOT_CHOSEN_HINT =
   "Add only a dish the user picked. Show candidates with offer_dishes (up to 4 from the search results) and add the one they choose; never add or swap in a dish on your own.";
