@@ -1,0 +1,143 @@
+{
+  "id": 28,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 138,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "cdff981b-91f7-4132-8b94-aa0c85153376",
+      "restaurant_id": "R076",
+      "total_rupees": 286,
+      "lines": [
+        {
+          "dish_id": "D1884",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 2214,
+      "throttle_ms": 0,
+      "ms": 2214,
+      "text": "Which of these vegetarian, dairy-free options under Rs 350 would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11631,
+        "output_tokens": 95
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which of these vegetarian, dairy-free options under Rs 350 would you like?",
+        "options": [
+          "Veg Dum Biryani (Special) · Tiffin Express 76 · Rs 286 · rated 4.7 · 34 min",
+          "Sprouts Chaat (Special) · Biryani Hub 70 · Rs 270 · rated 4.7 · 37 min",
+          "Millet Khichdi · Spice House 94 · Rs 322 · rated 4 · 31 min",
+          "Veg Dum Biryani (Combo) · Masala Point 100 · Rs 286 · rated 3.9 · 20 min"
+        ]
+      }
+    },
+    {
+      "user": "Veg Dum Biryani (Special) · Tiffin Express 76 · Rs 286 · rated 4.7 · 34 min",
+      "status": 200,
+      "wall_ms": 3306,
+      "throttle_ms": 144,
+      "ms": 3162,
+      "text": "Added 1 portion of Veg Dum Biryani (Special) for Rs 286 with an ETA of 34 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16218,
+        "output_tokens": 73
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 286,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1884"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 71,
+      "throttle_ms": 0,
+      "ms": 71,
+      "text": "Order placed with Tiffin Express 76: Rs 286, arriving in about 34 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "cdff981b-91f7-4132-8b94-aa0c85153376",
+        "total_rupees": 286
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 2402,
+      "throttle_ms": 272,
+      "ms": 2130,
+      "text": "Your order has been placed and is currently waiting for the restaurant to accept it, arriving in about 34 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10386,
+        "output_tokens": 34
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T19:16:08.155Z"
+}

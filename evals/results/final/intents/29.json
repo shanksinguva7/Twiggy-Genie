@@ -1,0 +1,151 @@
+{
+  "id": 29,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Pune"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": false,
+  "reason": "still asking after the follow-ups",
+  "violations": [],
+  "feasible_dishes": 475,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [
+    {
+      "dish_id": "D0416",
+      "quantity": 1
+    }
+  ],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 52092,
+      "throttle_ms": 48889,
+      "ms": 3203,
+      "text": "Chicken biryani is not available in Pune. Would you like to try North Indian, Street Food, or Desserts?\n\nChicken biryani is not available. Which cuisine would you like to try instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13145,
+        "output_tokens": 104
+      },
+      "steps": 3,
+      "question": {
+        "question": "Chicken biryani is not available. Which cuisine would you like to try instead?",
+        "options": [
+          "North Indian",
+          "Street Food",
+          "Desserts"
+        ]
+      }
+    },
+    {
+      "user": "North Indian",
+      "status": 200,
+      "wall_ms": 2153,
+      "throttle_ms": 0,
+      "ms": 2153,
+      "text": "Which North Indian dish would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10149,
+        "output_tokens": 69
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which North Indian dish would you like?",
+        "options": [
+          "Butter Chicken (Special) · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+          "Butter Chicken (Regular) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 30 min",
+          "Butter Chicken (Special) · Coastal Kitchen 113 · Rs 286 · rated 3.6 · 33 min"
+        ]
+      }
+    },
+    {
+      "user": "Butter Chicken (Special) · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+      "status": 200,
+      "wall_ms": 3422,
+      "throttle_ms": 0,
+      "ms": 3422,
+      "text": "Would you like to add Jeera Rice to go with your butter chicken?",
+      "state": "BUILDING_CART",
+      "model_tools": [
+        "add_to_cart",
+        "get_menu",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 17395,
+        "output_tokens": 100
+      },
+      "steps": 3,
+      "question": {
+        "question": "Would you like to add Jeera Rice to go with your butter chicken?",
+        "options": [
+          "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+          "Jeera Rice · Masala Kitchen 17 · Rs 343 · rated 4.7 · 25 min"
+        ]
+      }
+    },
+    {
+      "user": "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+      "status": 200,
+      "wall_ms": 2252,
+      "throttle_ms": 102,
+      "ms": 2150,
+      "text": "Which Jeera Rice would you like to add?",
+      "state": "BUILDING_CART",
+      "model_tools": [
+        "get_menu",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 12948,
+        "output_tokens": 67
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which Jeera Rice would you like to add?",
+        "options": [
+          "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+          "Jeera Rice (Large) · Masala Kitchen 17 · Rs 286 · rated 4.7 · 28 min"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T19:17:08.121Z"
+}

@@ -1,0 +1,142 @@
+{
+  "id": 37,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 133,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "0997be43-09e2-4021-8d39-561963c650e2",
+      "restaurant_id": "R025",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D0606",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 49306,
+      "throttle_ms": 47395,
+      "ms": 1911,
+      "text": "Here are some Jain and gluten-free options for you. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11590,
+        "output_tokens": 86
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten-free options for you. Which one would you like?",
+        "options": [
+          "Jeera Rice · Dosa Co 25 · Rs 272 · rated 3.6 · 24 min",
+          "Idli Sambar (Combo) · Chaat Hub 1 · Rs 343 · rated 4.7 · 47 min",
+          "Jeera Rice (Large) · Tadka Cafe 73 · Rs 341 · rated 4.6 · 23 min",
+          "Jeera Rice (Large) · Chaat House 49 · Rs 277 · rated 4.1 · 46 min"
+        ]
+      }
+    },
+    {
+      "user": "Jeera Rice · Dosa Co 25 · Rs 272 · rated 3.6 · 24 min",
+      "status": 200,
+      "wall_ms": 9552,
+      "throttle_ms": 2203,
+      "ms": 7349,
+      "text": "Added 1 portion of Jeera Rice for Rs 272, with an ETA of 24 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15998,
+        "output_tokens": 66
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0606"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 122,
+      "throttle_ms": 0,
+      "ms": 122,
+      "text": "Order placed with Dosa Co 25: Rs 272, arriving in about 24 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "0997be43-09e2-4021-8d39-561963c650e2",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 1637,
+      "throttle_ms": 0,
+      "ms": 1637,
+      "text": "Your order is placed and will arrive in about 24 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10300,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T20:45:17.739Z"
+}

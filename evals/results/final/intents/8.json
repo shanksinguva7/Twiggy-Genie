@@ -1,0 +1,137 @@
+{
+  "id": 8,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 450,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "7c4f08c4-b5da-4dbd-bb49-d40c782c707c",
+      "restaurant_id": "R068",
+      "total_rupees": 462,
+      "lines": [
+        {
+          "dish_id": "D1678",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 32361,
+      "throttle_ms": 30498,
+      "ms": 1863,
+      "text": "Which chicken biryani would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9116,
+        "output_tokens": 70
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which chicken biryani would you like?",
+        "options": [
+          "Hyderabadi Chicken Biryani · Masala Cafe 68 · Rs 231 · rated 4.6 · 32 min",
+          "Hyderabadi Chicken Biryani · Tiffin Co 116 · Rs 286 · rated 4.2 · 25 min",
+          "Hyderabadi Chicken Biryani · Chaat Corner 44 · Rs 286 · rated 3.2 · 25 min"
+        ]
+      }
+    },
+    {
+      "user": "Hyderabadi Chicken Biryani · Masala Cafe 68 · Rs 231 · rated 4.6 · 32 min",
+      "status": 200,
+      "wall_ms": 13884,
+      "throttle_ms": 11481,
+      "ms": 2403,
+      "text": "You have 2 portions of Hyderabadi Chicken Biryani for Rs 462, arriving in 32 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13794,
+        "output_tokens": 69
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 462,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1678"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 91,
+      "throttle_ms": 0,
+      "ms": 91,
+      "text": "Order placed with Masala Cafe 68: Rs 462, arriving in about 32 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "7c4f08c4-b5da-4dbd-bb49-d40c782c707c",
+        "total_rupees": 462
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7581,
+      "throttle_ms": 5326,
+      "ms": 2255,
+      "text": "Your order has been accepted and is being prepared, with about 31 minutes remaining.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8889,
+        "output_tokens": 28
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T18:38:19.555Z"
+}

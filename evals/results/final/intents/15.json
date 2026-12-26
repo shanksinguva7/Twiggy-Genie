@@ -1,0 +1,138 @@
+{
+  "id": 15,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 450,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "8cab52bb-a792-4079-9bf5-42bb8e756d6c",
+      "restaurant_id": "R093",
+      "total_rupees": 230,
+      "lines": [
+        {
+          "dish_id": "D2314",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 36798,
+      "throttle_ms": 20869,
+      "ms": 15929,
+      "text": "Chicken biryani isn't available, but Biryani Express 93 has a Chicken Kathi Roll combo. Would you like this instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes!INVALID_OFFER",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 29820,
+        "output_tokens": 175
+      },
+      "steps": 5,
+      "question": {
+        "question": "Chicken biryani isn't available, but Biryani Express 93 has a Chicken Kathi Roll combo. Would you like this instead?",
+        "options": [
+          "Chicken Kathi Roll (Combo) · Biryani Express 93 · Rs 115 · rated 3.8 · 28 min"
+        ]
+      }
+    },
+    {
+      "user": "Chicken Kathi Roll (Combo) · Biryani Express 93 · Rs 115 · rated 3.8 · 28 min",
+      "status": 200,
+      "wall_ms": 10694,
+      "throttle_ms": 7458,
+      "ms": 3236,
+      "text": "You have 2 portions of Chicken Kathi Roll (Combo) for Rs 230, taking 28 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15666,
+        "output_tokens": 68
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 230,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2314"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 72,
+      "throttle_ms": 0,
+      "ms": 72,
+      "text": "Order placed with Biryani Express 93: Rs 230, arriving in about 28 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "8cab52bb-a792-4079-9bf5-42bb8e756d6c",
+        "total_rupees": 230
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 10728,
+      "throttle_ms": 8679,
+      "ms": 2049,
+      "text": "Your order is placed and will arrive in about 28 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10312,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T18:42:18.002Z"
+}

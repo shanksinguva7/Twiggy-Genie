@@ -1,0 +1,140 @@
+{
+  "id": 2,
+  "text": "get me a light jain lunch",
+  "profile": {
+    "diet": "jain",
+    "allergens": [],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 114,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "ef26c3b7-bb1a-4c34-b823-2f821a818b68",
+      "restaurant_id": "R074",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D1833",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "get me a light jain lunch",
+      "status": 200,
+      "wall_ms": 5728,
+      "throttle_ms": 0,
+      "ms": 5728,
+      "text": "Would you like any of these light Jain lunch options?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13534,
+        "output_tokens": 94
+      },
+      "steps": 3,
+      "question": {
+        "question": "Would you like any of these light Jain lunch options?",
+        "options": [
+          "Idli Sambar (Regular) · Desi Kitchen 74 · Rs 272 · rated 4.6 · 38 min",
+          "Millet Khichdi (Combo) · Dosa Point 38 · Rs 270 · rated 4 · 26 min",
+          "Quinoa Salad (Combo) · Urban Darbar 110 · Rs 270 · rated 3.8 · 22 min",
+          "Idli Sambar (Large) · Dosa Junction 98 · Rs 184 · rated 3.7 · 52 min"
+        ]
+      }
+    },
+    {
+      "user": "Idli Sambar (Regular) · Desi Kitchen 74 · Rs 272 · rated 4.6 · 38 min",
+      "status": 200,
+      "wall_ms": 55191,
+      "throttle_ms": 42928,
+      "ms": 12263,
+      "text": "I have added 1 portion of Idli Sambar (Regular) from Desi Kitchen 74. The total is Rs 272 and the ETA is 38 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14232,
+        "output_tokens": 81
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1833"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 127,
+      "throttle_ms": 0,
+      "ms": 127,
+      "text": "Order placed with Desi Kitchen 74: Rs 272, arriving in about 38 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "ef26c3b7-bb1a-4c34-b823-2f821a818b68",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 11331,
+      "throttle_ms": 0,
+      "ms": 11331,
+      "text": "Your order has been accepted by the restaurant and is getting ready. It will arrive in about 37 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9122,
+        "output_tokens": 33
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T18:35:16.752Z"
+}

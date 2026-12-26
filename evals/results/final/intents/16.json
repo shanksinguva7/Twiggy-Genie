@@ -1,0 +1,142 @@
+{
+  "id": 16,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 127,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "b2f76385-8da6-4e82-9c8e-ea54bca2771b",
+      "restaurant_id": "R070",
+      "total_rupees": 270,
+      "lines": [
+        {
+          "dish_id": "D1731",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 5345,
+      "throttle_ms": 3413,
+      "ms": 1932,
+      "text": "Here are some Jain and gluten-free options. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11545,
+        "output_tokens": 84
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten-free options. Which one would you like?",
+        "options": [
+          "Sprouts Chaat (Special) · Biryani Hub 70 · Rs 270 · rated 4.7 · 37 min",
+          "Idli Sambar (Large) · Dosa Darbar 58 · Rs 272 · rated 4.7 · 44 min",
+          "Millet Khichdi · Spice House 94 · Rs 322 · rated 4 · 31 min",
+          "Sprouts Chaat (Special) · Royal Kitchen 46 · Rs 270 · rated 3.7 · 18 min"
+        ]
+      }
+    },
+    {
+      "user": "Sprouts Chaat (Special) · Biryani Hub 70 · Rs 270 · rated 4.7 · 37 min",
+      "status": 200,
+      "wall_ms": 31068,
+      "throttle_ms": 27713,
+      "ms": 3355,
+      "text": "I have added 1 portion of Sprouts Chaat (Special) from Biryani Hub 70 for Rs 270, with an ETA of 37 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16049,
+        "output_tokens": 83
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 270,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1731"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 59,
+      "throttle_ms": 0,
+      "ms": 59,
+      "text": "Order placed with Biryani Hub 70: Rs 270, arriving in about 37 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "b2f76385-8da6-4e82-9c8e-ea54bca2771b",
+        "total_rupees": 270
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7786,
+      "throttle_ms": 5397,
+      "ms": 2389,
+      "text": "Your order has been placed and is currently awaiting preparation, with an ETA of 37 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10353,
+        "output_tokens": 30
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T18:43:02.310Z"
+}

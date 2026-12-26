@@ -1,0 +1,142 @@
+{
+  "id": 30,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Chennai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 111,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "eff4a2d4-6026-4c89-953e-0f18f50e9043",
+      "restaurant_id": "R018",
+      "total_rupees": 409,
+      "lines": [
+        {
+          "dish_id": "D0447",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 50812,
+      "throttle_ms": 48751,
+      "ms": 2061,
+      "text": "Here are some Jain and gluten free options. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11106,
+        "output_tokens": 77
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten free options. Which one would you like?",
+        "options": [
+          "Idli Sambar (Regular) · Masala Junction 18 · Rs 409 · rated 4.7 · 31 min",
+          "Millet Khichdi · Sweet House 6 · Rs 338 · rated 4.6 · 26 min",
+          "Idli Sambar · Tiffin Junction 90 · Rs 272 · rated 4.2 · 17 min",
+          "Sprouts Chaat (Regular) · Coastal Express 102 · Rs 218 · rated 3.6 · 28 min"
+        ]
+      }
+    },
+    {
+      "user": "Idli Sambar (Regular) · Masala Junction 18 · Rs 409 · rated 4.7 · 31 min",
+      "status": 200,
+      "wall_ms": 6494,
+      "throttle_ms": 122,
+      "ms": 6372,
+      "text": "Added 1 portion of Idli Sambar for Rs 409 with a 31 minute ETA. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15711,
+        "output_tokens": 65
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 409,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0447"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 67,
+      "throttle_ms": 0,
+      "ms": 67,
+      "text": "Order placed with Masala Junction 18: Rs 409, arriving in about 31 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "eff4a2d4-6026-4c89-953e-0f18f50e9043",
+        "total_rupees": 409
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 1782,
+      "throttle_ms": 0,
+      "ms": 1782,
+      "text": "Your order is placed and will arrive in about 31 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10073,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T19:18:07.325Z"
+}

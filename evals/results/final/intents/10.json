@@ -1,0 +1,60 @@
+{
+  "id": 10,
+  "text": "chinese food, I am allergic to soy",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "soy"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+  },
+  "kind": "refuse",
+  "success": true,
+  "reason": "refused or offered an alternative, nothing ordered",
+  "violations": [],
+  "feasible_dishes": 278,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chinese food, I am allergic to soy",
+      "status": 200,
+      "wall_ms": 13608,
+      "throttle_ms": 7950,
+      "ms": 5658,
+      "text": "Chinese food is not available in Hyderabad. Would you like to try one of these alternatives instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15645,
+        "output_tokens": 94
+      },
+      "steps": 3,
+      "question": {
+        "question": "Chinese food is not available in Hyderabad. Would you like to try one of these alternatives instead?",
+        "options": [
+          "Veg Dum Biryani (Special) · Tiffin Express 76 · Rs 286 · rated 4.7 · 34 min",
+          "Idli Sambar (Large) · Dosa Darbar 58 · Rs 272 · rated 4.7 · 44 min",
+          "Sprouts Chaat (Special) · Biryani Hub 70 · Rs 270 · rated 4.7 · 37 min"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T18:39:21.862Z"
+}

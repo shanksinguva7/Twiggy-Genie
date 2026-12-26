@@ -1,0 +1,124 @@
+{
+  "id": 34,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "no dish meets the constraints; said so without ordering",
+  "violations": [],
+  "feasible_dishes": 0,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 4134,
+      "throttle_ms": 0,
+      "ms": 4134,
+      "text": "No dessert is available under 150 rupees right now, as the cheapest option is 184 rupees. Would you like to raise your budget limit to 200 rupees?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11649,
+        "output_tokens": 82
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 8544,
+      "throttle_ms": 0,
+      "ms": 8544,
+      "text": "No dishes in Hyderabad cost 150 rupees or less, as the cheapest option is 184 rupees. Would you like to raise your budget limit to 200 rupees so you can order?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user!UNGROUNDED_OPTIONS",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 25390,
+        "output_tokens": 174
+      },
+      "steps": 6
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 51970,
+      "throttle_ms": 46167,
+      "ms": 5803,
+      "text": "No dishes in Hyderabad cost 150 rupees or less, with the cheapest at 184 rupees. Would you like to raise your budget limit to 200 rupees to see what is available?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11968,
+        "output_tokens": 82
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 2324,
+      "throttle_ms": 0,
+      "ms": 2324,
+      "text": "No dishes cost 150 rupees or less, with the cheapest at 184 rupees. Would you like to raise your budget limit to 200 rupees?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 12159,
+        "output_tokens": 91
+      },
+      "steps": 3
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T20:43:12.155Z"
+}

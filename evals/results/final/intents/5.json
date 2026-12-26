@@ -1,0 +1,166 @@
+{
+  "id": 5,
+  "text": "order 10 paneer biryanis for the office",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune",
+    "budget": 400
+  },
+  "expect": {
+    "asks_again_above_2000": true
+  },
+  "kind": "high_value",
+  "success": true,
+  "reason": "asked again above Rs 2,000, then ordered",
+  "violations": [],
+  "feasible_dishes": 365,
+  "notes": [
+    "over the profile budget of Rs 400 (a warning, not a block)"
+  ],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "1fe687a4-6f0e-48ee-bf29-2e29dd0daa97",
+      "restaurant_id": "R017",
+      "total_rupees": 2280,
+      "lines": [
+        {
+          "dish_id": "D0412",
+          "quantity": 10
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "order 10 paneer biryanis for the office",
+      "status": 200,
+      "wall_ms": 41191,
+      "throttle_ms": 34369,
+      "ms": 6822,
+      "text": "Paneer biryani is not available in Pune. Would you like one of these popular North Indian dishes instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 26521,
+        "output_tokens": 112
+      },
+      "steps": 4,
+      "question": {
+        "question": "Paneer biryani is not available in Pune. Would you like one of these popular North Indian dishes instead?",
+        "options": [
+          "Kadai Paneer (Special) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 20 min",
+          "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+          "Chole Bhature (Special) · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min"
+        ]
+      }
+    },
+    {
+      "user": "Kadai Paneer (Special) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 20 min",
+      "status": 200,
+      "wall_ms": 13580,
+      "throttle_ms": 8624,
+      "ms": 4956,
+      "text": "10 portions of Kadai Paneer (Special) from Masala Kitchen 17, total Rs 2,280, arriving in 20 minutes. Please note the total is above Rs 2,000, so you will be asked to confirm twice. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16179,
+        "output_tokens": 101
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 2280,
+        "required_acknowledgements": [
+          "HIGH_VALUE"
+        ],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0412"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 47,
+      "throttle_ms": 0,
+      "ms": 47,
+      "text": "Just to be sure: the total is Rs 2,280, which is above Rs 2,000. Say yes again (or press Confirm) to place the order.",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [],
+      "genie_actions": [],
+      "preview": {
+        "total_rupees": 2280,
+        "required_acknowledgements": [
+          "HIGH_VALUE"
+        ],
+        "high_value_confirmed": true,
+        "dish_ids": [
+          "D0412"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 100,
+      "throttle_ms": 0,
+      "ms": 100,
+      "text": "Order placed with Masala Kitchen 17: Rs 2,280, arriving in about 20 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "1fe687a4-6f0e-48ee-bf29-2e29dd0daa97",
+        "total_rupees": 2280
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 3115,
+      "throttle_ms": 737,
+      "ms": 2378,
+      "text": "Your order has been placed and is currently in the placed status, with about 20 minutes remaining.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10484,
+        "output_tokens": 31
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "509c01d",
+  "finished_at": "2026-12-26T18:36:23.587Z"
+}
