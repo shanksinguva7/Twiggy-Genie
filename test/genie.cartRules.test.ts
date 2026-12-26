@@ -63,6 +63,8 @@ describe("the chat's progress line", () => {
     expect(progressLine([])).toBe(THINKING);
     expect(progressLine([{ tool: "view_cart", by: "genie" }])).toBe(THINKING);
     expect(progressLine([{ tool: "view_cart", by: "genie" }, { tool: "search_restaurants", by: "model" }])).toBe("Searching restaurants…");
+    expect(progressLine([{ tool: "view_cart", by: "genie" }, { tool: "search_restaurants", by: "model" }, { tool: "offer_dishes", by: "model" }, { tool: "view_cart", by: "genie" }])).toBe("Picking options for you…");
+    expect(progressLine([{ tool: "view_cart", by: "model" }])).toBe("Checking your cart…");
     expect(progressLine([{ tool: "get_menu", by: "model" }])).toBe("Reading the menu…");
     expect(progressLine([{ tool: "preview_order", by: "model" }])).toBe("Preparing your order summary…");
     expect(progressLine([{ tool: "place_order", by: "genie" }])).toBe("Placing your order…");

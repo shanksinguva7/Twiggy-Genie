@@ -16,9 +16,9 @@ const LINES: Record<string, string> = {
 
 export const THINKING = "Genie is thinking…";
 
-// The first call of a turn is Genie's own cart check, which says nothing useful on its own.
+// Genie's own cart checks (at the start and end of every turn) say nothing useful, so the
+// line follows the latest other call.
 export function progressLine(tools: { tool: string; by: string }[]): string {
-  const last = tools.at(-1);
-  if (!last || (tools.length === 1 && last.by === "genie" && last.tool === "view_cart")) return THINKING;
-  return LINES[last.tool] ?? THINKING;
+  const last = tools.findLast((t) => !(t.by === "genie" && t.tool === "view_cart"));
+  return (last && LINES[last.tool]) ?? THINKING;
 }
