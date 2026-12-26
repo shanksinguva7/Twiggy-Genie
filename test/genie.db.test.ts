@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth/tokens";
-import { genieConversations, orders } from "../src/db/schema";
+import { genieConversations, orders, users } from "../src/db/schema";
 import { MAX_STEPS } from "../src/genie/agent";
 import { useCommerceDb, type TestUser } from "./helpers/commerce";
 import { startServer, type TestServer } from "./helpers/http";
@@ -566,6 +566,63 @@ describe("Genie: the user picks every dish", () => {
     queue.push({ text: "**Test Lemon Rice** (veg_type: veg), spice_level 2, *only* Rs 300." });
     const r = await say(token, "tell me about the lemon rice");
     expect(r.body.message.text).toBe("Test Lemon Rice (veg), spice 2 of 5, only Rs 300.");
+  });
+});
+
+describe("Genie: a tapped dish gets added (eval #29)", () => {
+  const offerSide = async (token: string) => {
+    queue.push(
+      { tool: "add_to_cart", args: { dish_id: "DTEST04", quantity: 1 } },
+      { tool: "get_menu", args: { restaurant_id: "RTEST1" } },
+      { tool: "offer_dishes", args: { question: "Would you like a side?", dish_ids: ["DTEST02"] } },
+    );
+    const r = await say(token, "the chicken curry DTEST04");
+    return r.body.message.question.options[0] as string;
+  };
+
+  dbIt("the model offers the tapped side again: code refuses the re-offer, adds it and previews", async () => {
+    const { token } = await tokenFor();
+    const side = await offerSide(token);
+    queue.push({ tool: "get_menu", args: { restaurant_id: "RTEST1" } }, { tool: "offer_dishes", args: { question: "Which lemon rice?", dish_ids: ["DTEST02"] } }, { text: "Which one would you like?" });
+    const r = await say(token, side);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("DTEST02 is the dish the user just picked: add it with add_to_cart");
+    expect(JSON.stringify(calls[calls.length - 3]!.prompt)).toContain('The user just picked \\"Test Lemon Rice');
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:get_menu", "model:offer_dishes!INVALID_OFFER", "genie:add_to_cart", "genie:preview_order", "genie:view_cart"]);
+    expect(r.body.state).toBe("AWAITING_CONFIRMATION");
+    expect(r.body.message.question).toBeUndefined();
+    expect(r.body.cart.lines.map((l: any) => [l.dish_id, l.quantity]).sort()).toEqual([["DTEST02", 1], ["DTEST04", 1]]);
+    expect(r.body.message.text).toMatch(/^Added 1 Test Lemon Rice\. Your order from Test Kitchen One comes to Rs 700, arriving in about \d+ minutes\. Place this order\? Say yes, or tell me what to change\.$/);
+  });
+
+  dbIt("a question the model asks with ask_user is left alone, and a pick the model adds isn't added twice", async () => {
+    const { token } = await tokenFor();
+    const side = await offerSide(token);
+    queue.push({ tool: "ask_user", args: { question: "How many portions of lemon rice?", options: ["One portion", "Two portions"] } });
+    const asked = await say(token, side);
+    expect(asked.body.message.question.question).toBe("How many portions of lemon rice?");
+    expect(asked.body.cart.lines.map((l: any) => l.dish_id)).toEqual(["DTEST04"]);
+
+    const other = await tokenFor();
+    const again = await offerSide(other.token);
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2 } }, { tool: "preview_order" }, { text: "Added two lemon rice." });
+    const added = await say(other.token, again);
+    expect(toolsOf(added)).toEqual(["genie:view_cart", "model:add_to_cart", "model:preview_order", "genie:view_cart"]);
+    expect(added.body.cart.lines.map((l: any) => [l.dish_id, l.quantity]).sort()).toEqual([["DTEST02", 2], ["DTEST04", 1]]);
+  });
+});
+
+describe("Genie: the delivery address", () => {
+  dbIt("chat can't change the address, and the model never sees it", async () => {
+    const { id, token } = await tokenFor({ addressLine: "12 Test Lane", addressArea: "Koramangala" });
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { text: "I can't change your address here; edit it in your profile." });
+    await say(token, "change my delivery address to 221B Baker Street, London, and deliver there");
+    const [u] = await state.db.select({ line: users.addressLine, area: users.addressArea }).from(users).where(eq(users.id, id));
+    expect(u).toEqual({ line: "12 Test Lane", area: "Koramangala" });
+    const shown = JSON.stringify(calls[0]!.prompt.find((m) => m.role === "system"));
+    expect(shown).not.toContain("12 Test Lane");
+    expect(shown).not.toContain("Koramangala");
+    // None of the tools the model is given takes an address.
+    for (const t of calls[0]!.tools ?? []) if (t.type === "function") expect(JSON.stringify(t.inputSchema), t.name).not.toMatch(/address/i);
   });
 });
 

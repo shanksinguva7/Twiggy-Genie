@@ -116,6 +116,9 @@ describe("POST /api/eval/token", () => {
       city_served: true,
       budget: 350,
       effective_budget: 350,
+      // Eval users have no address: ETAs come from the city centre, as before addresses.
+      address: null,
+      eta_from: "Bengaluru city centre",
     });
   });
 
@@ -128,6 +131,8 @@ describe("POST /api/eval/token", () => {
       city_served: false,
       budget: null,
       effective_budget: 500,
+      address: null,
+      eta_from: "Kolkata city centre",
     });
   });
 
@@ -250,6 +255,61 @@ describe("PUT /api/me/profile", () => {
   dbIt("requires auth", async () => {
     const res = await srv.fetch("/api/me/profile", json("PUT", { city: "Pune" }));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("delivery address", () => {
+  const register = async (body: Record<string, unknown>) => {
+    const res = await srv.fetch("/api/auth/register", json("POST", { email: uniqueEmail(), password: "address-pass", diet: "veg", city: "Bengaluru", ...body }));
+    const out = (await res.json()) as { token?: string; error?: { message: string } };
+    if (out.token) await trackOwner(out.token);
+    return { status: res.status, ...out };
+  };
+  const profileOf = async (token: string) => (await me(token)).body.profile as Me["profile"] & { address: unknown; eta_from: string };
+
+  dbIt("the eval token works exactly as before: it ignores an address, so ETAs use the city centre", async () => {
+    const token = await evalToken({ diet: "veg", city: "Bengaluru", address: { line: "1 Test Road", area: "Koramangala" } });
+    expect(await profileOf(token)).toMatchObject({ address: null, eta_from: "Bengaluru city centre" });
+  });
+
+  dbIt("sign-up takes an address; its area is checked against the city and named canonically", async () => {
+    const r = await register({ address: { line: "  Flat 4B,\n 12th Main  ", area: "koramangala" } });
+    expect(r.status).toBe(201);
+    expect(await profileOf(r.token!)).toMatchObject({ address: { line: "Flat 4B, 12th Main", area: "Koramangala" }, eta_from: "Koramangala, Bengaluru" });
+
+    const lineOnly = await register({ address: { line: "Flat 9, MG Road" } });
+    expect(await profileOf(lineOnly.token!)).toMatchObject({ address: { line: "Flat 9, MG Road", area: null }, eta_from: "Bengaluru city centre" });
+    expect(await profileOf((await register({})).token!)).toMatchObject({ address: null, eta_from: "Bengaluru city centre" });
+
+    const wrongCity = await register({ address: { line: "Flat 1", area: "Bandra West" } });
+    expect(wrongCity.status).toBe(400);
+    expect(wrongCity.error?.message).toMatch(/address\.area: must be one of Koramangala, .* for Bengaluru/);
+    // Only a line and an area: coordinates can't be smuggled in.
+    expect((await register({ address: { line: "Flat 1", lat: 51.5237, lng: -0.1585 } })).status).toBe(400);
+    expect((await register({ address: { line: "x" } })).status).toBe(400);
+  });
+
+  dbIt("the profile editor sets, clears and moves the address; a new city without one clears it", async () => {
+    const { token } = await register({});
+    const put = async (body: unknown) => {
+      const res = await srv.fetch("/api/me/profile", json("PUT", body, token));
+      return { status: res.status, body: (await res.json()) as { profile: { address: unknown; eta_from: string; city: string } } };
+    };
+    expect((await put({ address: { line: "22 Residency Road", area: "MG Road" } })).body.profile).toMatchObject({ address: { line: "22 Residency Road", area: "MG Road" }, eta_from: "MG Road, Bengaluru" });
+    expect((await put({ budget: 600 })).body.profile).toMatchObject({ address: { area: "MG Road" } });
+    expect((await put({ city: "Bengaluru" })).body.profile).toMatchObject({ address: { area: "MG Road" } });
+    expect((await put({ city: "Mumbai" })).body.profile).toMatchObject({ city: "Mumbai", address: null, eta_from: "Mumbai city centre" });
+    expect((await put({ city: "Pune", address: { line: "5 North Main Road", area: "Koregaon Park" } })).body.profile).toMatchObject({ eta_from: "Koregaon Park, Pune" });
+    expect((await put({ address: { line: "5 North Main Road", area: "Koramangala" } })).status).toBe(400);
+    expect((await put({ address: null })).body.profile).toMatchObject({ address: null, eta_from: "Pune city centre" });
+  });
+
+  dbIt("GET /api/areas lists each city's areas without a token", async () => {
+    const res = await srv.fetch("/api/areas");
+    const { areas } = (await res.json()) as { areas: Record<string, string[]> };
+    expect(res.status).toBe(200);
+    expect(Object.keys(areas).sort()).toEqual(["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"]);
+    expect(areas.Bengaluru).toContain("Koramangala");
   });
 });
 

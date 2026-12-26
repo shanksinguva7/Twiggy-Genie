@@ -9,7 +9,8 @@ import { withReadRetry } from "../db/retry";
 import { users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { rateLimit } from "../http/rateLimit";
-import { describeIssues, profileFields, ProfileInput, ProfilePatch, profileResponse, toProfileValues } from "../profile";
+import { CITY_AREAS } from "../eta";
+import { AddressInput, addressResponse, describeIssues, NO_ADDRESS, profileFields, ProfileInput, ProfilePatch, profileResponse, resolveAddress, toProfileValues, type AddressValues } from "../profile";
 import { DEFAULT_SIM_SPEED } from "../services/simulator";
 import { registerCatalogueRoutes } from "./catalogue";
 import { registerCommerceRoutes } from "./commerce";
@@ -37,7 +38,7 @@ const Password = z
   .min(8, "must be at least 8 characters")
   .refine((p) => Buffer.byteLength(p, "utf8") <= 72, "must be at most 72 bytes");
 
-const RegisterBody = z.object({ email: Email, password: Password, ...profileFields });
+const RegisterBody = z.object({ email: Email, password: Password, ...profileFields, address: AddressInput.optional() });
 const LoginBody = z.object({ email: z.string({ error: "is required" }), password: z.string({ error: "is required" }) });
 
 function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
@@ -62,8 +63,16 @@ const meResponse = (u: AuthUser) => ({
   email: u.email,
   is_eval: u.isEval,
   created_at: u.createdAt.toISOString(),
-  profile: profileResponse(u),
+  profile: { ...profileResponse(u), ...addressResponse(u) },
 });
+
+// The address checked against the profile's city; a 400 when its area isn't one of the city's.
+function addressFor(city: string, address: z.output<typeof AddressInput> | null | undefined): AddressValues {
+  if (!address) return NO_ADDRESS;
+  const r = resolveAddress(city, address);
+  if (typeof r === "string") throw new HttpError(400, "invalid_request", r);
+  return r;
+}
 
 // Compared against when the email is unknown, so a failed login costs the same either way.
 let dummyHash: Promise<string> | undefined;
@@ -94,13 +103,14 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
 
   router.post("/auth/register", async (req, res) => {
     const body = parseBody(RegisterBody, req.body);
+    const address = addressFor(body.city, body.address);
     const { db, auth } = deps();
     const passwordHash = await bcrypt.hash(body.password, BCRYPT_COST);
     try {
       const token = await db.transaction(async (tx) => {
         const [user] = await tx
           .insert(users)
-          .values({ ...toProfileValues(body), email: body.email, passwordHash })
+          .values({ ...toProfileValues(body), ...address, email: body.email, passwordHash })
           .returning({ id: users.id });
         return auth.issueToken(user!.id, tx);
       });
@@ -129,6 +139,11 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
     res.status(200).json({ token: await auth.issueToken(user.id) });
   });
 
+  // The delivery areas per city, for the sign-up form and the profile editor. Public.
+  router.get("/areas", (_req, res) => {
+    res.json({ areas: Object.fromEntries(Object.entries(CITY_AREAS).map(([city, areas]) => [city, Object.keys(areas)])) });
+  });
+
   router.get("/me", async (req, res) => {
     const user = await deps().auth.authenticate(req);
     res.json(meResponse(user));
@@ -139,6 +154,10 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
     const { db, auth } = deps();
     const user = await auth.authenticate(req);
     const patch = parseBody(ProfilePatch, req.body);
+    // An address belongs to its city: a new city without a new address clears it.
+    const city = patch.city ?? user.city;
+    const address =
+      patch.address !== undefined ? addressFor(city, patch.address) : patch.city !== undefined && patch.city !== user.city ? NO_ADDRESS : undefined;
     const [updated] = await db
       .update(users)
       .set({
@@ -146,6 +165,7 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
         ...(patch.city !== undefined && { city: patch.city }),
         ...(patch.allergens !== undefined && { allergens: patch.allergens }),
         ...(patch.budget !== undefined && { budgetPaise: patch.budget }),
+        ...address,
       })
       .where(eq(users.id, user.id))
       .returning(userColumns);

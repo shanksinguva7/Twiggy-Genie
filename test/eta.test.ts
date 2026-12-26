@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CITY_CENTRES, estimateEta, etaFromCity, ETA_ASSUMPTIONS, haversineKm, travelMinutes } from "../src/eta";
+import { CITY_AREAS, CITY_CENTRES, deliveryPoint, estimateEta, etaFromCity, ETA_ASSUMPTIONS, findArea, haversineKm, travelMinutes } from "../src/eta";
 
 const KM_PER_DEGREE = (6371 * Math.PI) / 180; // 111.195 km along a meridian or the equator
 
@@ -114,5 +114,42 @@ describe("etaFromCity", () => {
 
   it("returns null for a city without a centre (not served)", () => {
     expect(etaFromCity("Kolkata", { lat: 22.57, lng: 88.36 }, [10])).toBeNull();
+  });
+});
+
+describe("delivery areas", () => {
+  it("every served city has areas, each within 15 km of the city centre", () => {
+    expect(Object.keys(CITY_AREAS).sort()).toEqual(Object.keys(CITY_CENTRES).sort());
+    for (const [city, areas] of Object.entries(CITY_AREAS)) {
+      expect(Object.keys(areas).length, city).toBeGreaterThanOrEqual(4);
+      for (const [area, point] of Object.entries(areas)) expect(haversineKm(point, CITY_CENTRES[city as keyof typeof CITY_CENTRES]), area).toBeLessThan(15);
+    }
+  });
+
+  it("finds an area by name in its own city only, ignoring case and punctuation", () => {
+    expect(findArea("Bengaluru", "koramangala")).toBe("Koramangala");
+    expect(findArea("Bengaluru", "hsr-layout")).toBe("HSR Layout");
+    expect(findArea("Chennai", "t nagar")).toBe("T. Nagar");
+    expect(findArea("Mumbai", "Koramangala")).toBeNull();
+    expect(findArea("Kolkata", "Salt Lake")).toBeNull();
+  });
+
+  it("delivers to the area, else the city centre; an unserved city has no point", () => {
+    expect(deliveryPoint("Bengaluru", "Koramangala")).toEqual(CITY_AREAS.Bengaluru.Koramangala);
+    expect(deliveryPoint("Bengaluru")).toEqual(CITY_CENTRES.Bengaluru);
+    expect(deliveryPoint("Bengaluru", null)).toEqual(CITY_CENTRES.Bengaluru);
+    // An area from another city (say, a stale one after a move) falls back to the centre.
+    expect(deliveryPoint("Mumbai", "Koramangala")).toEqual(CITY_CENTRES.Mumbai);
+    expect(deliveryPoint("Kolkata", "Koramangala")).toBeNull();
+  });
+
+  it("an ETA from an area measures travel from that area", () => {
+    const restaurant = CITY_AREAS.Bengaluru.Indiranagar;
+    const near = etaFromCity("Bengaluru", restaurant, [10], "Indiranagar")!;
+    const far = etaFromCity("Bengaluru", restaurant, [10], "Malleshwaram")!;
+    expect(near.breakdown.travel).toBe(travelMinutes(0));
+    expect(far.breakdown.travel).toBe(travelMinutes(haversineKm(restaurant, CITY_AREAS.Bengaluru.Malleshwaram)));
+    expect(far.minutes).toBeGreaterThan(near.minutes);
+    expect(etaFromCity("Bengaluru", restaurant, [10])).toEqual(estimateEta({ prepMinutes: [10], restaurant, customer: CITY_CENTRES.Bengaluru }));
   });
 });

@@ -8,7 +8,7 @@ import { genieConversations, genieMessages } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { profileResponse } from "../profile";
 import { agreesToEmpty, asksToEmptyCart, MAX_PER_DISH, mentionsPerDishLimit, nothingButEmpty, perDishLimitNote, tooManyOfOne, wantsEmptyCart } from "./cartRules";
-import { labelFor, MAX_OFFERED, NO_CHOICES, updateChoices, type Choices, type OfferedDish } from "./choices";
+import { labelFor, MAX_OFFERED, NO_CHOICES, resolveChoice, updateChoices, type Choices, type OfferedDish } from "./choices";
 import { ungrounded, vocabulary } from "./grounding";
 import { checkCart, hasLimits, narrowSearch, updateLimits, type CartFacts, type DishFacts, type Limits } from "./limits";
 import { isConfirmation } from "./matcher";
@@ -341,7 +341,17 @@ export function createGenie(deps: GenieDeps) {
     return { message, state, cart };
   }
 
-  async function modelTurn(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string, model: LanguageModel, emit?: Emit, earlier: TraceEntry[] = []): Promise<TurnResult> {
+  // justPicked: the offered dish this message picked (a tap, "the second one", its name).
+  async function modelTurn(
+    user: AuthUser,
+    conv: Conversation,
+    mcp: GenieMcp,
+    userText: string,
+    model: LanguageModel,
+    emit?: Emit,
+    earlier: TraceEntry[] = [],
+    justPicked: string | null = null,
+  ): Promise<TurnResult> {
     const userAt = new Date();
     await saveMessage(user.id, "user", userText, {}, userAt);
     // Calls code made before the model's turn (emptying the cart) belong to this reply.
@@ -361,6 +371,9 @@ export function createGenie(deps: GenieDeps) {
     let choices = conv.choices as Choices;
     // Set by a valid ask_user or offer_dishes call, which ends the turn.
     let asked: MessageData["question"];
+    let askedWith: "offer_dishes" | "ask_user" | undefined;
+    // Dishes the model tried to add this turn, whatever the result.
+    const addTried = new Set<string>();
     let ungroundedTries = 0;
     let offerTries = 0;
     // More of one dish than an order takes, asked for in the message or tried by the model.
@@ -390,6 +403,7 @@ export function createGenie(deps: GenieDeps) {
           const quantity = Number(args.quantity);
           const overQuantity = info.name === "add_to_cart" && quantity > MAX_PER_DISH;
           if (overQuantity) perDishAsked = Math.max(perDishAsked ?? 0, quantity);
+          if (info.name === "add_to_cart") addTried.add(dishId);
           let r: McpCallResult = blocked
             ? { ok: false, error: { code: "USER_LIMIT", message: blocked.join(" "), hint: USER_LIMIT_HINT }, text: blocked.join(" ") }
             : unpicked
@@ -469,7 +483,8 @@ export function createGenie(deps: GenieDeps) {
       const problems: string[] = [];
       const valid: OfferedDish[] = [];
       for (const id of [...new Set(ids)]) {
-        const why = offerProblem(known.get(id), id);
+        const why =
+          id === justPicked && !inCart(id) ? `${id} is the dish the user just picked: add it with add_to_cart (then preview_order) instead of offering it again.` : offerProblem(known.get(id), id);
         if (why) problems.push(why);
         else {
           const d = known.get(id)!;
@@ -487,6 +502,7 @@ export function createGenie(deps: GenieDeps) {
       const replaces = cartFrom && elsewhere.length ? `Picking ${elsewhere.length === valid.length ? "one" : "one from another restaurant"} replaces your cart from ${cartFrom.name}.` : "";
       choices = { ...choices, offered: valid };
       asked = { question: [question, replaces].filter(Boolean).join(" "), options: valid.map((o) => o.label) };
+      askedWith = "offer_dishes";
     }
 
     function cartRestaurant(): { id: string; name: string } | null {
@@ -528,10 +544,29 @@ export function createGenie(deps: GenieDeps) {
         // Still off after a retry: keep only the grounded options (none if fewer than two).
         const kept = options.filter((o) => !bad.includes(o));
         asked = { question, options: kept.length >= 2 ? kept : [] };
+        askedWith = "ask_user";
         record({ tool: "ask_user", args: { question, options }, ok: true, summary: question, by: "model" });
         return { asked: true };
       },
     });
+
+    // Adds the picked dish (1 portion) and previews the cart; the reply, or null if it
+    // couldn't be added.
+    async function addPick(id: string): Promise<string | null> {
+      const name = choices.offered.find((o) => o.dish_id === id)?.name ?? seen.find((d) => d.id === id)?.name ?? id;
+      let added = await call("add_to_cart", { dish_id: id, quantity: 1 });
+      if (!added.ok && added.error.code === "CART_RESTAURANT_MISMATCH") added = await call("add_to_cart", { dish_id: id, quantity: 1, replace_cart: true });
+      if (!added.ok) return null;
+      cart = added.data;
+      const blocked = await limitProblems();
+      if (blocked) return `Added 1 ${name} to your cart. ${blocked.join(" ")}`;
+      const p = await call("preview_order", {});
+      if (!p.ok) return `Added 1 ${name} to your cart.`;
+      preview = p.data;
+      pendingId = String(p.data.confirmation_id);
+      const eta = p.data.eta?.minutes ? `, arriving in about ${p.data.eta.minutes} minutes` : "";
+      return `Added 1 ${name}. Your order from ${txt(p.data.restaurant?.name)} comes to Rs ${rs(p.data.total_rupees)}${eta}.`;
+    }
 
     // Why the cart can't be previewed under the user's limits, or null when it can.
     async function limitProblems(): Promise<string[] | null> {
@@ -561,6 +596,7 @@ export function createGenie(deps: GenieDeps) {
       limits,
       offered: choices.offered.map(({ dish_id, label }) => ({ dish_id, label })),
       picked: choices.chosen,
+      justPicked: justPicked ? (choices.offered.find((o) => o.dish_id === justPicked)?.label ?? justPicked) : null,
     });
     const started = Date.now();
     let text = "";
@@ -603,6 +639,17 @@ ${LAST_STEP_NOTE}` } : undefined),
       sentences.flush();
       steps = (await result.steps).length;
       text = (await result.text).trim();
+      // The user tapped an offered dish and the model neither added it nor tried to (eval
+      // #29: it offered the same side again). Code adds 1 portion and previews, within the
+      // user's limits. A question the model asked with ask_user ("how many?") is left alone.
+      if (justPicked && !inCart(justPicked) && !addTried.has(justPicked) && askedWith !== "ask_user" && !loopStopped) {
+        const added = await addPick(justPicked);
+        if (added) {
+          text = added;
+          asked = undefined;
+          askedWith = undefined;
+        }
+      }
       // Nothing matched and the model only wrote about it ("try one of these instead?"):
       // the alternatives code found are shown as the choice.
       if (!asked && !preview && alternatives.length && !loopStopped) {
@@ -692,6 +739,7 @@ ${LAST_STEP_NOTE}` } : undefined),
     async chat(user: AuthUser, token: string, text: string, emit?: Emit): Promise<TurnResult> {
       return exclusive(user.id, async () => {
         let conv = await loadConversation(user.id);
+        const justPicked = resolveChoice((conv.choices as Choices).offered, text);
         conv = { ...conv, limits: updateLimits(conv.limits as Limits, text), choices: updateChoices(conv.choices as Choices, text) };
         const confirming = conv.state === "AWAITING_CONFIRMATION" && conv.pendingConfirmationId !== null && isConfirmation(text);
         // "Empty my cart", or a yes right after Genie asked whether to: code empties it.
@@ -710,7 +758,7 @@ ${LAST_STEP_NOTE}` } : undefined),
           // "Empty my cart and find me a dosa": empty it, then the model takes the rest.
           const earlier: TraceEntry[] = [];
           if (emptying) await emptyCart(mcp, earlier, emit);
-          return await modelTurn(user, conv, mcp, text, deps.model!, emit, earlier);
+          return await modelTurn(user, conv, mcp, text, deps.model!, emit, earlier, justPicked);
         } finally {
           await mcp.close();
         }

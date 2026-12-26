@@ -52,7 +52,16 @@ export type Diet = "veg" | "jain" | "eggetarian" | "nonveg";
 export const DIETS: Diet[] = ["veg", "jain", "eggetarian", "nonveg"];
 export const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 
-export type Profile = { diet: Diet; allergens: string[]; city: string; city_served: boolean; budget: number | null; effective_budget: number };
+export type Profile = {
+  diet: Diet;
+  allergens: string[];
+  city: string;
+  city_served: boolean;
+  budget: number | null;
+  effective_budget: number;
+  address: { line: string; area: string | null } | null;
+  eta_from: string;
+};
 export type Me = { id: string; email: string | null; is_eval: boolean; profile: Profile };
 
 export type Warning = { code: string; message: string };

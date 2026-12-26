@@ -58,7 +58,7 @@ export async function setRestaurantOpen(db: Db, id: string, isOpen: boolean) {
   await db.update(restaurants).set({ isOpen }).where(sql`${restaurants.id} = ${id}`);
 }
 
-export type TestUser = { diet?: Diet; allergens?: string[]; city?: string; budgetPaise?: number | null };
+export type TestUser = { diet?: Diet; allergens?: string[]; city?: string; budgetPaise?: number | null; addressLine?: string | null; addressArea?: string | null };
 
 export function useCommerceDb(label: string, requiredTable = "orders") {
   let pool: Pool | undefined;
@@ -120,7 +120,7 @@ export function useCommerceDb(label: string, requiredTable = "orders") {
   async function createUser(p: TestUser = {}): Promise<string> {
     const [row] = await state.db
       .insert(users)
-      .values({ diet: p.diet ?? "nonveg", allergens: p.allergens ?? [], city: p.city ?? "Bengaluru", budgetPaise: p.budgetPaise ?? null, isEval: true })
+      .values({ diet: p.diet ?? "nonveg", allergens: p.allergens ?? [], city: p.city ?? "Bengaluru", budgetPaise: p.budgetPaise ?? null, addressLine: p.addressLine ?? null, addressArea: p.addressArea ?? null, isEval: true })
       .returning({ id: users.id });
     created.add(row!.id);
     return row!.id;

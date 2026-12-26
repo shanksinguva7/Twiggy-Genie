@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { AddressFields, addressBody } from "./Address";
 import { api, ApiError, CITIES, DIETS, type Diet } from "./api";
 
 export function Auth({ onToken }: { onToken: (token: string) => void }) {
@@ -9,6 +10,8 @@ export function Auth({ onToken }: { onToken: (token: string) => void }) {
   const [city, setCity] = useState("Bengaluru");
   const [allergens, setAllergens] = useState("");
   const [budget, setBudget] = useState("500");
+  const [line, setLine] = useState("");
+  const [area, setArea] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -20,7 +23,7 @@ export function Auth({ onToken }: { onToken: (token: string) => void }) {
       const body =
         mode === "login"
           ? { email, password }
-          : { email, password, diet, city, allergens: splitList(allergens), ...(budget.trim() && { budget: Number(budget) }) };
+          : { email, password, diet, city, allergens: splitList(allergens), ...(budget.trim() && { budget: Number(budget) }), ...(line.trim() && { address: addressBody(line, area) }) };
       const { token } = await api<{ token: string }>(mode === "login" ? "/auth/login" : "/auth/register", { body, token: null });
       onToken(token);
     } catch (err) {
@@ -81,6 +84,7 @@ export function Auth({ onToken }: { onToken: (token: string) => void }) {
               Budget per order (₹)
               <input type="number" min={1} value={budget} onChange={(e) => setBudget(e.target.value)} />
             </label>
+            <AddressFields city={city} line={line} area={area} onLine={setLine} onArea={setArea} />
           </>
         )}
         {error && <p className="error">{error}</p>}

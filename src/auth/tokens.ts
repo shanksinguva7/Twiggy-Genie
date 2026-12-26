@@ -27,6 +27,8 @@ export const userColumns = {
   allergens: users.allergens,
   city: users.city,
   budgetPaise: users.budgetPaise,
+  addressLine: users.addressLine,
+  addressArea: users.addressArea,
   isEval: users.isEval,
   createdAt: users.createdAt,
 };

@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { untrusted, type UntrustedText } from "../catalogue/text";
 import { withReadRetry } from "../db/retry";
 import { cartItems, carts, confirmations, dishes, publicRestaurantColumns, restaurants, users } from "../db/schema";
-import { CITY_CENTRES, estimateEta, type Eta } from "../eta";
+import { deliveryPoint, estimateEta, type Eta } from "../eta";
 import { checkCart, checkDish, type Ack, type CartCheck, type PolicyProfile, type Violation } from "../policy";
 import { isServedCity, type Diet } from "../profile";
 import type { Executor, ServiceContext, Tx } from "./context";
@@ -18,7 +18,7 @@ const ALTERNATIVES = 3;
 
 export type DishRow = typeof dishes.$inferSelect;
 export type RestaurantRow = Omit<typeof restaurants.$inferSelect, "descriptionOriginal">;
-export type UserProfile = { diet: Diet; allergens: string[]; city: string; budgetPaise: number | null };
+export type UserProfile = { diet: Diet; allergens: string[]; city: string; budgetPaise: number | null; addressArea: string | null };
 export type CartLineRow = { dish: DishRow; quantity: number; note: string | null };
 export type CartState = { restaurant: RestaurantRow | null; lines: CartLineRow[] };
 
@@ -54,7 +54,7 @@ export type CartView = {
 
 export async function loadProfile(ex: Executor, userId: string): Promise<UserProfile> {
   const [u] = await ex
-    .select({ diet: users.diet, allergens: users.allergens, city: users.city, budgetPaise: users.budgetPaise })
+    .select({ diet: users.diet, allergens: users.allergens, city: users.city, budgetPaise: users.budgetPaise, addressArea: users.addressArea })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -114,7 +114,9 @@ export function summariseCart(profile: UserProfile, state: CartState): CartSumma
       message: `Restaurant ${r.id} is in ${r.city}, not the profile city; the ETA assumes delivery within ${r.city}`,
     });
   }
-  const centre = Object.hasOwn(CITY_CENTRES, deliverable ? profile.city : r.city) ? CITY_CENTRES[(deliverable ? profile.city : r.city) as keyof typeof CITY_CENTRES] : undefined;
+  // Delivered to the address's area (or the city centre); a cart from another city is timed
+  // within the restaurant's city.
+  const centre = deliverable ? deliveryPoint(profile.city, profile.addressArea) : deliveryPoint(r.city);
   const eta = centre ? estimateEta({ prepMinutes: state.lines.map((l) => l.dish.prepMinutes), restaurant: r, customer: centre }) : null;
   return { check, eta, deliverable, warnings, hash: cartHash(state) };
 }

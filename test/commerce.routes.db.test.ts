@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect } from "vitest";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth/tokens";
 import { pingDb } from "../src/db/client";
+import { CITY_AREAS, CITY_CENTRES, haversineKm, travelMinutes } from "../src/eta";
 import { useCommerceDb } from "./helpers/commerce";
 import { startServer, type TestServer } from "./helpers/http";
 
@@ -140,5 +141,30 @@ describe("commerce routes", () => {
     await call("POST", "/api/cart/items", t, { dish_id: "DTEST02", quantity: 3 });
     const r = await call("DELETE", "/api/cart", t);
     expect([r.status, r.body.lines, r.body.total_paise]).toEqual([200, [], 0]);
+  });
+});
+
+describe("ETA from the delivery address", () => {
+  // RTEST1 sits at 12.97194, 77.595915 in Bengaluru (test/helpers/commerce.ts).
+  const RTEST1 = { lat: 12.97194, lng: 77.595915 };
+
+  dbIt("search, menu and cart time delivery to the address's area; without one, to the city centre", async () => {
+    const centre = await tokenFor();
+    const area = await tokenFor({ addressLine: "1 Test Road", addressArea: "Malleshwaram" });
+    const travelTo = (point: { lat: number; lng: number }) => travelMinutes(haversineKm(RTEST1, point));
+
+    const menu = async (t: string) => (await call("GET", "/api/restaurants/RTEST1/menu", t)).body;
+    const [m0, m1] = [await menu(centre), await menu(area)];
+    const lemon = (m: any) => m.dishes.find((d: any) => d.id === "DTEST02").eta;
+    expect(lemon(m0)).toEqual({ minutes: 10 + travelTo(CITY_CENTRES.Bengaluru), prep: 10, travel: travelTo(CITY_CENTRES.Bengaluru) });
+    expect(lemon(m1)).toEqual({ minutes: 10 + travelTo(CITY_AREAS.Bengaluru.Malleshwaram), prep: 10, travel: travelTo(CITY_AREAS.Bengaluru.Malleshwaram) });
+    expect(lemon(m1).travel).not.toBe(lemon(m0).travel);
+
+    const searched = (await call("GET", "/api/search?q=lemon%20rice", area)).body.restaurants.find((r: any) => r.id === "RTEST1");
+    expect(searched.dishes.find((d: any) => d.id === "DTEST02").eta).toEqual(lemon(m1));
+
+    await call("POST", "/api/cart/items", area, { dish_id: "DTEST02", quantity: 1 });
+    expect((await call("GET", "/api/cart", area)).body.eta).toEqual(lemon(m1));
+    expect((await call("POST", "/api/cart/preview", area)).body.eta).toEqual(lemon(m1));
   });
 });

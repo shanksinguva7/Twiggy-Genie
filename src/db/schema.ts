@@ -93,6 +93,11 @@ export const users = pgTable(
     city: text("city").notNull(),
     // Null means "not given"; readers apply DEFAULT_BUDGET_PAISE.
     budgetPaise: integer("budget_paise"),
+    // The delivery address: a free-text line, and one of the city's areas (src/eta.ts), which
+    // places the customer for ETAs. Both null means the city centre. Set only by sign-up and
+    // the profile editor, never by a tool.
+    addressLine: text("address_line"),
+    addressArea: text("address_area"),
     isEval: boolean("is_eval").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

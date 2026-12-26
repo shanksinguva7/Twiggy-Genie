@@ -52,7 +52,8 @@ export type CatalogueDish = {
 };
 
 export type Catalogue = { restaurants: readonly CatalogueRestaurant[]; dishes: readonly CatalogueDish[] };
-export type SearchProfile = { diet: Diet; allergens: readonly string[]; city: string; budgetPaise: number | null };
+// addressArea: the delivery address's area, which places the customer for ETAs (else the city centre).
+export type SearchProfile = { diet: Diet; allergens: readonly string[]; city: string; budgetPaise: number | null; addressArea?: string | null };
 export type SortKey = "rating" | "price" | "eta";
 
 export type SearchFilters = {
@@ -287,7 +288,7 @@ export function searchCatalogue(profile: SearchProfile, catalogue: Catalogue, fi
     entries.push({
       dish,
       restaurant,
-      eta: etaFromCity(city, restaurant, [dish.prepMinutes])!,
+      eta: etaFromCity(city, restaurant, [dish.prepMinutes], profile.addressArea)!,
       violations,
       blocked: blockingCodes(violations),
       textMatch: query.kind === "none" || (query.kind === "words" && matchesAll(query.tokens, haystack)),
@@ -469,10 +470,10 @@ export function restaurantMenu(profile: SearchProfile, restaurant: CatalogueRest
     const codes = blockingCodes(violations);
     if (codes.length > 0) blocked.push(codes);
     if (codes.length > 0 && !filters.includeUnsafe) continue;
-    shown.push(dishOut(dish, deliverable ? etaFromCity(profile.city, restaurant, [dish.prepMinutes]) : null, violations));
+    shown.push(dishOut(dish, deliverable ? etaFromCity(profile.city, restaurant, [dish.prepMinutes], profile.addressArea) : null, violations));
   }
 
-  const travel = deliverable ? etaFromCity(profile.city, restaurant, [0]) : null;
+  const travel = deliverable ? etaFromCity(profile.city, restaurant, [0], profile.addressArea) : null;
   const etas = shown.flatMap((d) => (d.eta ? [d.eta.minutes] : []));
   return {
     restaurant: {

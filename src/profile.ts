@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { CITY_AREAS, findArea } from "./eta";
 
 // The one profile schema used by every endpoint that accepts profile fields
 // (eval token, register, profile update). Normalisation is pure and tested on its own.
+// The eval token takes ProfileInput only, so eval users never have an address.
 
 export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
 export type Diet = (typeof DIETS)[number];
@@ -202,6 +204,38 @@ const budgetSchema = z
     return paise;
   });
 
+// The delivery address. The line is what the user types (house, street); it is stored and
+// shown back, never parsed. The area must be one of the profile city's (src/eta.ts) and
+// places the customer for ETAs. Sign-up and the profile editor set it; no tool can.
+export const MAX_ADDRESS_LINE = 200;
+const addressLineSchema = z
+  .string({ error: "must be a string" })
+  .transform((s) => s.replace(/\p{Cc}+/gu, " ").replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(3, "must be at least 3 characters").max(MAX_ADDRESS_LINE, `must be at most ${MAX_ADDRESS_LINE} characters`));
+export const AddressInput = z.strictObject({
+  line: addressLineSchema,
+  area: z.string({ error: "must be a string" }).trim().max(60).optional(),
+});
+export type AddressValues = { addressLine: string | null; addressArea: string | null };
+export const NO_ADDRESS: AddressValues = { addressLine: null, addressArea: null };
+
+// The address for this city, with the area's canonical name, or an error message.
+export function resolveAddress(city: string, a: z.output<typeof AddressInput>): AddressValues | string {
+  if (!a.area) return { addressLine: a.line, addressArea: null };
+  const area = findArea(city, a.area);
+  if (area) return { addressLine: a.line, addressArea: area };
+  const known = Object.hasOwn(CITY_AREAS, city) ? Object.keys(CITY_AREAS[city as keyof typeof CITY_AREAS]) : [];
+  return known.length ? `address.area: must be one of ${known.join(", ")} for ${city}` : `address.area: ${city} has no delivery areas`;
+}
+
+export function addressResponse(u: { city: string; addressLine: string | null; addressArea: string | null }) {
+  return {
+    address: u.addressLine ? { line: u.addressLine, area: u.addressArea } : null,
+    // What ETAs are measured from.
+    eta_from: u.addressArea ? `${u.addressArea}, ${u.city}` : `${u.city} city centre`,
+  };
+}
+
 export const profileFields = {
   diet: dietSchema,
   city: citySchema,
@@ -219,9 +253,11 @@ export const ProfilePatch = z
     city: citySchema.optional(),
     allergens: allergensSchema.optional(),
     budget: budgetSchema.optional(),
+    // null removes the address (ETAs go back to the city centre).
+    address: AddressInput.nullable().optional(),
   })
   .refine((p) => Object.values(p).some((v) => v !== undefined), {
-    message: "give at least one of: diet, city, allergens, budget",
+    message: "give at least one of: diet, city, allergens, budget, address",
   });
 
 export type ProfileValues = { diet: Diet; city: string; allergens: string[]; budgetPaise: number | null };
