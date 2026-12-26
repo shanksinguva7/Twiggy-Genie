@@ -69,7 +69,7 @@ export type GenieDeps = {
 // The tools the model may call. place_order is deliberately absent.
 export const MODEL_TOOLS = ["search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "track_order", "cancel_order"] as const;
 export const MAX_STEPS = 8;
-const TURN_TIMEOUT_MS = 45_000;
+export const TURN_TIMEOUT_MS = 45_000;
 const HISTORY_LIMIT = 16;
 const SEEN_LIMIT = 30;
 export const MAX_MESSAGE_LENGTH = 1000;
