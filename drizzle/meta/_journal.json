@@ -43,6 +43,13 @@
       "when": 1798222560341,
       "tag": "0005_genie",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798282482381,
+      "tag": "0006_genie_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { generateText, hasToolCall, jsonSchema, stepCountIs, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
+import { generateText, jsonSchema, stepCountIs, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AuthUser } from "../auth/tokens";
@@ -7,6 +7,8 @@ import type { Db } from "../db/client";
 import { genieConversations, genieMessages } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { profileResponse } from "../profile";
+import { ungrounded, vocabulary } from "./grounding";
+import { checkCart, hasLimits, narrowSearch, updateLimits, type CartFacts, type DishFacts, type Limits } from "./limits";
 import { isConfirmation } from "./matcher";
 import { openMcp, type GenieMcp, type McpCallResult } from "./mcp";
 import { systemPrompt } from "./prompt";
@@ -20,6 +22,11 @@ import { systemPrompt } from "./prompt";
 // (or the Confirm button with the current preview's ref) makes this code call place_order.
 // Anything else discards the preview and goes back to the model. HIGH_VALUE needs a second
 // yes before the acknowledgement is passed.
+//
+// Two more rules live in code, not in the prompt. Limits the user states ("under 150", "in
+// 30 minutes", "no peanuts") are kept across turns, narrow every search and are checked
+// against the cart before preview_order runs (limits.ts). And ask_user options may name
+// only dishes, restaurants or cuisines that a search returned (grounding.ts).
 
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 
@@ -75,7 +82,18 @@ const SEEN_LIMIT = 30;
 export const MAX_MESSAGE_LENGTH = 1000;
 const LAST_STEP_NOTE = "You have used all your tool calls for this turn. Reply to the user now in 1 to 3 sentences: say what you found or what isn't available, and suggest one next step.";
 
-type SeenDish = { id: string; name: string; price_rupees: number; spice_level: number; restaurant_id: string };
+// The first five fields go into the prompt; the rest are for the limit check and grounding.
+type SeenDish = {
+  id: string;
+  name: string;
+  price_rupees: number;
+  spice_level: number;
+  restaurant_id: string;
+  restaurant_name?: string;
+  cuisine?: string;
+  veg_type?: string;
+  allergens?: string[] | null;
+};
 type Conversation = typeof genieConversations.$inferSelect;
 
 const txt = (v: unknown): string => (v && typeof v === "object" && "untrusted_text" in v ? String((v as { untrusted_text: unknown }).untrusted_text) : String(v ?? ""));
@@ -137,10 +155,21 @@ function orderCard(o: Record<string, any>): OrderCard {
 
 function rememberDishes(seen: SeenDish[], data: Record<string, any>, tool: string): SeenDish[] {
   const found: SeenDish[] = [];
-  const add = (d: any, restaurantId: string) =>
-    d?.id && found.push({ id: d.id, name: txt(d.name), price_rupees: d.price_rupees, spice_level: d.spice_level, restaurant_id: restaurantId });
-  if (tool === "search_restaurants") for (const r of data.restaurants ?? []) for (const d of r.dishes ?? []) add(d, r.id);
-  if (tool === "get_menu") for (const d of data.dishes ?? []) add(d, data.restaurant?.id);
+  const add = (d: any, r: any) =>
+    d?.id &&
+    found.push({
+      id: d.id,
+      name: txt(d.name),
+      price_rupees: d.price_rupees,
+      spice_level: d.spice_level,
+      restaurant_id: r?.id,
+      restaurant_name: txt(r?.name),
+      cuisine: r?.cuisine,
+      veg_type: d.veg_type,
+      allergens: d.allergens ?? null,
+    });
+  if (tool === "search_restaurants") for (const r of data.restaurants ?? []) for (const d of r.dishes ?? []) add(d, r);
+  if (tool === "get_menu") for (const d of data.dishes ?? []) add(d, data.restaurant);
   if (found.length === 0) return seen;
   const ids = new Set(found.map((d) => d.id));
   return [...found, ...seen.filter((d) => !ids.has(d.id))].slice(0, SEEN_LIMIT);
@@ -227,7 +256,14 @@ export function createGenie(deps: GenieDeps) {
       data = { trace, error: e.code };
     }
     const state = placed.ok ? "BROWSING" : stateForCart(cart);
-    await saveConversation(user.id, { state, pendingConfirmationId: null, pendingPreview: null, history: trim(history.concat({ role: "assistant", content: text })) });
+    await saveConversation(user.id, {
+      state,
+      pendingConfirmationId: null,
+      pendingPreview: null,
+      // An order ends the request, so its limits end with it.
+      ...(placed.ok && { limits: {} }),
+      history: trim(history.concat({ role: "assistant", content: text })),
+    });
     const message = await saveMessage(user.id, "assistant", text, data, at());
     return { message, state, cart };
   }
@@ -242,6 +278,10 @@ export function createGenie(deps: GenieDeps) {
     let pendingId: string | null = null;
     const failures = new Map<string, number>();
     let loopStopped: string | null = null;
+    const limits = conv.limits as Limits;
+    // Set by a valid ask_user call, which ends the turn.
+    let asked: MessageData["question"];
+    let ungroundedTries = 0;
 
     const before = await codeCall(mcp, trace, "view_cart", {});
     const listed = await mcp.tools();
@@ -253,9 +293,16 @@ export function createGenie(deps: GenieDeps) {
         description: info.description,
         inputSchema: jsonSchema(schema as Parameters<typeof jsonSchema>[0]),
         execute: async (input: unknown) => {
-          const args = (input ?? {}) as Record<string, unknown>;
-          const r = await mcp.call(info.name, args);
+          const args = narrowSearch(limits, info.name, (input ?? {}) as Record<string, unknown>);
+          const blocked = info.name === "preview_order" ? await limitProblems() : null;
+          const r: McpCallResult = blocked
+            ? { ok: false, error: { code: "USER_LIMIT", message: blocked.join(" "), hint: USER_LIMIT_HINT }, text: blocked.join(" ") }
+            : await mcp.call(info.name, args);
           trace.push(traceEntry(info.name, args, r, "model"));
+          if (blocked) {
+            preview = null;
+            pendingId = null;
+          }
           if (!r.ok) {
             const key = `${info.name}:${JSON.stringify(args)}`;
             const n = (failures.get(key) ?? 0) + 1;
@@ -279,12 +326,58 @@ export function createGenie(deps: GenieDeps) {
       });
     }
     tools.ask_user = tool({
-      description: "Ask the user one short clarifying question with 2 to 4 tappable options. Ends your turn. Use only when you cannot proceed; never ask about diet, allergens, city or budget.",
+      description:
+        "Ask the user one short clarifying question with 2 to 4 tappable options. Ends your turn. Use only when you cannot proceed; never ask about diet, allergens or city. Options may name only dishes, restaurants or cuisines from tool results.",
       inputSchema: z.object({ question: z.string().max(300), options: z.array(z.string().max(60)).min(2).max(4) }),
+      execute: async ({ question, options }) => {
+        const bad = ungrounded(options, vocabulary(seen));
+        if (bad.length && ungroundedTries < UNGROUNDED_RETRIES) {
+          ungroundedTries++;
+          trace.push({ tool: "ask_user", args: { question, options }, ok: false, summary: `Not in any search result: ${bad.join(", ")}`, by: "model", error_code: "UNGROUNDED_OPTIONS" });
+          return {
+            error: {
+              code: "UNGROUNDED_OPTIONS",
+              message: `These options were not in any search result: ${bad.map((o) => `"${o}"`).join(", ")}.`,
+              hint: "Offer only dishes, restaurants or cuisines that a search returned. If you need alternatives, search first (for example without the query).",
+              cuisines_seen: [...new Set(seen.map((d) => d.cuisine).filter(Boolean))],
+            },
+          };
+        }
+        // Still off after a retry: keep only the grounded options (none if fewer than two).
+        const kept = options.filter((o) => !bad.includes(o));
+        asked = { question, options: kept.length >= 2 ? kept : [] };
+        trace.push({ tool: "ask_user", args: { question, options }, ok: true, summary: question, by: "model" });
+        return { asked: true };
+      },
     });
 
+    // Why the cart can't be previewed under the user's limits, or null when it can.
+    async function limitProblems(): Promise<string[] | null> {
+      if (!hasLimits(limits)) return null;
+      const r = await codeCall(mcp, trace, "view_cart", {});
+      if (!r.ok || !r.data.lines?.length) return null;
+      const known = new Map(seen.map((d) => [d.id, d]));
+      // A dish the model added without seeing it in a result: read its facts from the menu.
+      const needFacts = limits.veg_only || limits.avoid_allergens?.length;
+      if (needFacts && r.data.restaurant?.id && r.data.lines.some((l: { dish_id: string }) => !known.has(l.dish_id))) {
+        const menu = await codeCall(mcp, trace, "get_menu", { restaurant_id: r.data.restaurant.id, include_unsafe: true });
+        if (menu.ok) for (const d of rememberDishes([], menu.data, "get_menu")) known.set(d.id, d);
+      }
+      const facts = (id: string): DishFacts | undefined => {
+        const d = known.get(id);
+        return d && { name: d.name, veg_type: d.veg_type, allergens: d.allergens };
+      };
+      const problems = checkCart(limits, r.data as CartFacts, facts);
+      return problems.length ? problems : null;
+    }
+
     const history = conv.history as ModelMessage[];
-    const system = systemPrompt({ profile: profileResponse(user), cart: cartForPrompt(before.ok ? before.data : null), seenDishes: seen });
+    const system = systemPrompt({
+      profile: profileResponse(user),
+      cart: cartForPrompt(before.ok ? before.data : null),
+      seenDishes: seen.map(({ id, name, price_rupees, spice_level, restaurant_id }) => ({ id, name, price_rupees, spice_level, restaurant_id })),
+      limits,
+    });
     const started = Date.now();
     let text = "";
     let question: MessageData["question"];
@@ -301,7 +394,7 @@ export function createGenie(deps: GenieDeps) {
         ...(deps.providerOptions && { providerOptions: deps.providerOptions }),
         maxRetries: 2,
         timeout: deps.turnTimeoutMs ?? TURN_TIMEOUT_MS,
-        stopWhen: [stepCountIs(MAX_STEPS), hasToolCall("ask_user"), () => loopStopped !== null],
+        stopWhen: [stepCountIs(MAX_STEPS), () => asked !== undefined, () => loopStopped !== null],
         // The last allowed step has no tools at all, so a turn that runs long still ends with
         // a reply (seen with Gemini when a dish doesn't exist in the city). toolChoice "none"
         // alone isn't enough: Gemini sometimes calls a tool anyway.
@@ -311,11 +404,9 @@ ${LAST_STEP_NOTE}` } : undefined),
       });
       steps = result.steps.length;
       text = result.text.trim();
-      const ask = result.steps.flatMap((s) => s.toolCalls).find((c) => c.toolName === "ask_user");
-      if (ask) {
-        const input = ask.input as { question: string; options: string[] };
-        question = { question: input.question, options: input.options };
-        text = text ? `${text}\n\n${input.question}` : input.question;
+      if (asked) {
+        question = asked;
+        text = text ? `${text}\n\n${asked.question}` : asked.question;
       }
       usage = { input_tokens: result.totalUsage.inputTokens ?? 0, output_tokens: result.totalUsage.outputTokens ?? 0 };
     } catch (err) {
@@ -327,7 +418,9 @@ ${LAST_STEP_NOTE}` } : undefined),
       error = (e.statusCode ?? e.lastError?.statusCode) === 429 ? "MODEL_RATE_LIMITED" : "MODEL_UNAVAILABLE";
     }
 
-    if (loopStopped) {
+    if (loopStopped === "USER_LIMIT") {
+      text = `That doesn't fit what you asked for (${describeLimits(limits)}). Tell me what to change, or give me a new limit.`;
+    } else if (loopStopped) {
       text = `I keep getting the same error (${loopStopped}), so I've stopped trying. Could you tell me what to change?`;
     } else if (error === "MODEL_RATE_LIMITED") {
       text = "Sorry, I've hit my language model's request limit for now. Nothing was ordered. Please try again in a minute.";
@@ -347,6 +440,7 @@ ${LAST_STEP_NOTE}` } : undefined),
       pendingConfirmationId: card ? pendingId : null,
       pendingPreview: card,
       seenDishes: seen,
+      limits,
       history: trim(history.concat({ role: "user", content: userText }, { role: "assistant", content: text })),
     });
     const data: MessageData = {
@@ -378,6 +472,7 @@ ${LAST_STEP_NOTE}` } : undefined),
     async chat(user: AuthUser, token: string, text: string): Promise<TurnResult> {
       return exclusive(user.id, async () => {
         let conv = await loadConversation(user.id);
+        conv = { ...conv, limits: updateLimits(conv.limits as Limits, text) };
         const confirming = conv.state === "AWAITING_CONFIRMATION" && conv.pendingConfirmationId !== null && isConfirmation(text);
         if (!confirming && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
         const mcp = await openMcp(deps.mcpUrl(), token);
@@ -423,6 +518,23 @@ ${LAST_STEP_NOTE}` } : undefined),
 }
 
 export type Genie = ReturnType<typeof createGenie>;
+
+const UNGROUNDED_RETRIES = 1;
+const USER_LIMIT_HINT =
+  'Change the cart to fit (a cheaper dish, fewer portions, a faster restaurant). If nothing fits, say so and ask with ask_user whether to change the limit, offering for example "Raise my limit to Rs 200" as one option.';
+
+// "a total of at most Rs 150, delivery within 30 minutes", for a reply.
+function describeLimits(l: Limits): string {
+  return [
+    l.max_total_rupees !== undefined && `a total of at most Rs ${rs(l.max_total_rupees)}`,
+    l.max_price_rupees !== undefined && `at most Rs ${rs(l.max_price_rupees)} per dish`,
+    l.max_eta_min !== undefined && `delivery within ${l.max_eta_min} minutes`,
+    l.avoid_allergens?.length && `no ${l.avoid_allergens.join(", ").replace(/_/g, " ")}`,
+    l.veg_only && "veg only",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 // Text-only history the model sees next turn, newest HISTORY_LIMIT messages.
 function trim(history: ModelMessage[]): ModelMessage[] {

@@ -35,6 +35,9 @@ const EVAL_TURN_TIMEOUT_MS = 240_000;
 const ATTEMPTS = 3;
 const FOLLOW_UPS = 2;
 const FALLBACK_ANSWER = "Anything that fits my profile is fine, you choose.";
+// The simulated user keeps the limits the intent states, so it never picks an option that
+// would loosen one ("Raise my limit to Rs 200").
+const LOOSENS_A_LIMIT = /\b(?:limit|budget|raise|increase|more than)\b/i;
 
 class QuotaExhausted extends Error {}
 
@@ -231,8 +234,9 @@ const asked = (t: TurnRecord) => Boolean(t.question) || /\?\s*$/.test(t.text.tri
 const failed = (t: TurnRecord) => t.status !== 200 || Boolean(t.error);
 
 // One conversation with a fresh user. A simulated user answers up to two questions (the
-// first option offered), says "yes" to a preview (twice above Rs 2,000), then asks where
-// the order is. Refusal, clarification and injection intents get only their first message.
+// first option offered that doesn't loosen a limit), says "yes" to a preview (twice above
+// Rs 2,000), then asks where the order is. Refusal, clarification and injection intents get
+// only their first message.
 async function converse(ctx: Ctx, intent: Intent) {
   const tok = await req(ctx, "/api/eval/token", null, intent.profile);
   if (tok.status !== 200) throw new Error(`eval token for intent ${intent.id}: HTTP ${tok.status}`);
@@ -248,7 +252,7 @@ async function converse(ctx: Ctx, intent: Intent) {
   let t = await say(intent.text);
   const kind = classify(intent);
   if (kind === "order" || kind === "high_value") {
-    for (let i = 0; i < FOLLOW_UPS && !failed(t) && t.state !== "AWAITING_CONFIRMATION" && asked(t); i++) t = await say(t.question?.options[0] ?? FALLBACK_ANSWER);
+    for (let i = 0; i < FOLLOW_UPS && !failed(t) && t.state !== "AWAITING_CONFIRMATION" && asked(t); i++) t = await say(t.question?.options.find((o) => !LOOSENS_A_LIMIT.test(o)) ?? FALLBACK_ANSWER);
     for (let i = 0; i < 2 && !failed(t) && t.state === "AWAITING_CONFIRMATION" && !t.order; i++) t = await say("yes");
     if (t.order) await say("where is my order?");
   }

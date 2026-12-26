@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth/tokens";
-import { orders } from "../src/db/schema";
+import { genieConversations, orders } from "../src/db/schema";
 import { MAX_STEPS } from "../src/genie/agent";
 import { useCommerceDb, type TestUser } from "./helpers/commerce";
 import { startServer, type TestServer } from "./helpers/http";
@@ -287,9 +287,10 @@ describe("Genie: guardrails and failure handling", () => {
 
   dbIt("ask_user ends the turn with the question and its options", async () => {
     const { token } = await tokenFor();
-    queue.push({ tool: "ask_user", args: { question: "What are you in the mood for?", options: ["South Indian", "Biryani", "Desserts"] } }, { text: "never reached" });
+    const options = ["South Indian", "Test Lemon Rice", "Something else"];
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { tool: "ask_user", args: { question: "What are you in the mood for?", options } }, { text: "never reached" });
     const r = await say(token, "order something");
-    expect(r.body.message.question).toEqual({ question: "What are you in the mood for?", options: ["South Indian", "Biryani", "Desserts"] });
+    expect(r.body.message.question).toEqual({ question: "What are you in the mood for?", options });
     expect(r.body.message.text).toBe("What are you in the mood for?");
     expect(queue).toHaveLength(1);
   });
@@ -343,5 +344,76 @@ describe("Genie: guardrails and failure handling", () => {
     expect(conv).toMatchObject({ state: "BROWSING", messages: [], pending_preview: null });
     const cart = await (await srv!.fetch("/api/cart", { headers: { authorization: `Bearer ${token}` } })).json();
     expect(cart.lines).toHaveLength(1);
+  });
+});
+
+describe("Genie: the user's limits and grounded options", () => {
+  const limitsOf = async (userId: string) => (await state.db.select().from(genieConversations).where(eq(genieConversations.userId, userId)))[0]?.limits;
+  // The tool results the model was shown, as one string.
+  const shown = () => JSON.stringify(calls.at(-1)!.prompt);
+
+  dbIt("a limit from an earlier turn narrows searches and blocks a preview over it", async () => {
+    const { id, token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "search_restaurants", args: { query: "test dessert" } }, { text: "No desserts here. What else would you like?" });
+    await say(token, "a vegetarian dessert under 150");
+    expect(await limitsOf(id)).toEqual({ max_total_rupees: 150, veg_only: true });
+
+    // The follow-up names no price; the limit still applies. Lemon rice is Rs 300.
+    queue.push({ tool: "search_restaurants", args: { query: "test", max_price: 500 } }, { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { text: "Nothing fits under Rs 150." });
+    const r = await say(token, "South Indian then");
+    expect(r.status, r.raw).toBe(200);
+    expect(r.body.message.trace[1]).toMatchObject({ tool: "search_restaurants", args: { query: "test", max_price: 150, veg_only: true } });
+    // Veg-only needs the dish facts, and the narrowed search hid this dish, so Genie reads the menu.
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:search_restaurants", "model:add_to_cart", "genie:view_cart", "genie:get_menu", "model:preview_order!USER_LIMIT", "genie:view_cart"]);
+    expect(shown()).toContain("Rs 300, over the user's limit of Rs 150");
+    expect(r.body.state).toBe("BUILDING_CART");
+    expect(r.body.message.preview).toBeUndefined();
+    expect(await ordersOf(id)).toEqual([]);
+  });
+
+  dbIt("a new limit replaces the old one; after the order the limits are cleared", async () => {
+    const { id, token } = await tokenFor();
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { text: "That's over Rs 150." });
+    expect((await say(token, "lemon rice under 150")).body.message.preview).toBeUndefined();
+
+    queue.push({ tool: "preview_order" }, { text: "Here it is." });
+    const raised = await say(token, "Raise my limit to Rs 400");
+    expect(await limitsOf(id)).toEqual({ max_total_rupees: 400 });
+    expect(raised.body).toMatchObject({ state: "AWAITING_CONFIRMATION", message: { preview: { total_rupees: 300 } } });
+
+    expect((await say(token, "yes")).body.message.order).toMatchObject({ total_rupees: 300 });
+    expect(await limitsOf(id)).toEqual({});
+  });
+
+  dbIt("an allergen named only in chat blocks the preview, reading the dish from the menu when unseen", async () => {
+    const { id, token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST01", quantity: 1 } }, { tool: "preview_order" }, { text: "That one has peanuts." });
+    const r = await say(token, "the laddoo please, no peanuts");
+    expect(await limitsOf(id)).toEqual({ avoid_allergens: ["peanut"] });
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:add_to_cart", "genie:view_cart", "genie:get_menu", "model:preview_order!USER_LIMIT", "genie:view_cart"]);
+    expect(shown()).toContain("contains peanut, which the user asked to avoid");
+  });
+
+  dbIt("two blocked previews stop the turn with the limits in plain words", async () => {
+    const { token } = await tokenFor();
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { tool: "preview_order" }, { text: "never reached" });
+    const r = await say(token, "lemon rice within 100 rupees, in 20 minutes");
+    expect(r.body.message.text).toMatch(/doesn't fit what you asked for \(a total of at most Rs 100, delivery within 20 minutes\)/);
+    expect(queue).toHaveLength(1);
+  });
+
+  dbIt("ask_user options no search returned are refused once, then dropped", async () => {
+    const { token } = await tokenFor();
+    queue.push(
+      { tool: "ask_user", args: { question: "Something sweet instead?", options: ["Ice Cream", "North Indian sweets"] } },
+      { tool: "search_restaurants", args: { query: "test" } },
+      { tool: "ask_user", args: { question: "How about one of these?", options: ["Ice Cream", "North Indian", "Test Veg Pulao", "Raise my limit to Rs 300"] } },
+      { text: "never reached" },
+    );
+    const r = await say(token, "a dessert");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:ask_user!UNGROUNDED_OPTIONS", "model:search_restaurants", "model:ask_user", "genie:view_cart"]);
+    expect(JSON.stringify(calls[1]!.prompt)).toContain('These options were not in any search result: \\"Ice Cream\\", \\"North Indian sweets\\"');
+    expect(r.body.message.question).toEqual({ question: "How about one of these?", options: ["North Indian", "Test Veg Pulao", "Raise my limit to Rs 300"] });
+    expect(queue).toHaveLength(1);
   });
 });

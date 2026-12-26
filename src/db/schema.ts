@@ -252,6 +252,8 @@ export const genieConversations = pgTable("genie_conversations", {
   pendingPreview: jsonb("pending_preview"),
   history: jsonb("history").notNull().default(sql`'[]'::jsonb`),
   seenDishes: jsonb("seen_dishes").notNull().default(sql`'[]'::jsonb`),
+  // Limits the user stated in chat (src/genie/limits.ts), checked before every preview.
+  limits: jsonb("limits").notNull().default(sql`'{}'::jsonb`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
