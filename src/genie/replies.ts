@@ -50,3 +50,34 @@ export function plainText(text: string): string {
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
+
+// Streamed text, a sentence at a time, cleaned like the final reply: plain text, and no
+// "place this order?" unless a preview exists. The final message replaces the streamed
+// text, so a sentence this lets through that the final reply drops only flickers.
+export function sentenceStream(emit: (text: string) => void, previewShown: () => boolean) {
+  let buffer = "";
+  let sent = false;
+  const out = (raw: string) => {
+    const t = plainText(raw);
+    if (!t || (asksToPlace(t) && !previewShown())) return;
+    emit(sent ? ` ${t}` : t);
+    sent = true;
+  };
+  return {
+    push(delta: string) {
+      buffer += delta;
+      const parts = buffer.split(/(?<=[.!?])\s+/);
+      buffer = parts.pop() ?? "";
+      for (const p of parts) out(p);
+    },
+    flush() {
+      if (buffer.trim()) out(buffer);
+      buffer = "";
+    },
+    started: () => sent || buffer.trim() !== "",
+    reset() {
+      buffer = "";
+      sent = false;
+    },
+  };
+}

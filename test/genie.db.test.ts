@@ -1,5 +1,5 @@
-import type { LanguageModelV4CallOptions, LanguageModelV4GenerateResult } from "@ai-sdk/provider";
-import { APICallError } from "ai";
+import type { LanguageModelV4CallOptions, LanguageModelV4GenerateResult, LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
@@ -39,13 +39,29 @@ async function respond(step: Step | undefined): Promise<LanguageModelV4GenerateR
   };
 }
 
+async function next(opts: LanguageModelV4CallOptions): Promise<LanguageModelV4GenerateResult> {
+  calls.push(opts);
+  const step = queue.shift();
+  // Like a real model, no tool calls when the step offers no tools.
+  if (!opts.tools?.length && step && "tool" in step) return respond({ text: "(no tools on the last step)" });
+  return respond(step);
+}
+
+// Genie streams, so the scripted step is replayed as stream parts; text comes in two
+// chunks to exercise the sentence buffering.
 const model = new MockLanguageModelV4({
-  doGenerate: async (opts) => {
-    calls.push(opts);
-    const step = queue.shift();
-    // Like a real model, no tool calls when the step offers no tools.
-    if (!opts.tools?.length && step && "tool" in step) return respond({ text: "(no tools on the last step)" });
-    return respond(step);
+  doGenerate: next,
+  doStream: async (opts) => {
+    const r = await next(opts);
+    const chunks: LanguageModelV4StreamPart[] = [{ type: "stream-start", warnings: [] }];
+    for (const c of r.content) {
+      if (c.type === "text") {
+        const cut = Math.ceil(c.text.length / 2);
+        chunks.push({ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: c.text.slice(0, cut) }, { type: "text-delta", id: "t", delta: c.text.slice(cut) }, { type: "text-end", id: "t" });
+      } else if (c.type === "tool-call") chunks.push(c);
+    }
+    chunks.push({ type: "finish", finishReason: r.finishReason, usage: r.usage });
+    return { stream: simulateReadableStream({ chunks, chunkDelayInMs: null, initialDelayInMs: null }) };
   },
 });
 
@@ -495,5 +511,77 @@ describe("Genie: the user picks every dish", () => {
     queue.push({ text: "**Test Lemon Rice** (veg_type: veg), spice_level 2, *only* Rs 300." });
     const r = await say(token, "tell me about the lemon rice");
     expect(r.body.message.text).toBe("Test Lemon Rice (veg), spice 2 of 5, only Rs 300.");
+  });
+});
+
+describe("Genie: streaming", () => {
+  // Posts to a /stream endpoint and splits the server-sent events.
+  async function stream(token: string | null, path: string, body: unknown) {
+    const res = await srv!.fetch(`/api/genie/${path}`, { method: "POST", headers: { ...(token && { authorization: `Bearer ${token}` }), "content-type": "application/json" }, body: JSON.stringify(body) });
+    const raw = await res.text();
+    const events = raw
+      .split("\n\n")
+      .filter((b) => b.startsWith("event: "))
+      .map((b) => ({ event: b.slice(7, b.indexOf("\n")), data: JSON.parse(b.slice(b.indexOf("data: ") + 6)) }));
+    return { status: res.status, type: res.headers.get("content-type"), raw, events };
+  }
+
+  dbIt("tool calls are sent as they start and finish, then the text, then the same result as the JSON endpoint", async () => {
+    const { id, token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { text: "Lemon rice from Test Kitchen One, Rs 300. Say yes to place it." });
+    const r = await stream(token, "chat/stream", { message: "lemon rice DTEST02" });
+    expect(r.status).toBe(200);
+    expect(r.type).toMatch(/^text\/event-stream/);
+    expect(model.doStreamCalls.length).toBeGreaterThan(0);
+    const order = r.events.map((e) => (e.event === "tool_start" ? `start:${e.data.tool}` : e.event === "tool" ? `end:${e.data.entry.tool}` : e.event));
+    expect(order).toEqual([
+      "start:view_cart", "end:view_cart",
+      "start:search_restaurants", "end:search_restaurants",
+      "start:add_to_cart", "end:add_to_cart",
+      "start:preview_order", "end:preview_order",
+      "text", "text",
+      "start:view_cart", "end:view_cart",
+      "done",
+    ]);
+    expect(r.events.filter((e) => e.event === "text").map((e) => e.data.text).join("")).toBe("Lemon rice from Test Kitchen One, Rs 300. Say yes to place it.");
+    const done = r.events.at(-1)!.data;
+    expect(done).toMatchObject({ state: "AWAITING_CONFIRMATION", message: { preview: { total_rupees: 300 } } });
+    expect(r.raw).not.toContain("cnf_");
+
+    // A yes over the stream takes the same code path: the model isn't called, Genie places it.
+    const before = calls.length;
+    const yes = await stream(token, "chat/stream", { message: "yes" });
+    expect(calls.length).toBe(before);
+    expect(yes.events.find((e) => e.event === "tool_start")!.data).toMatchObject({ tool: "place_order", by: "genie", args: { confirmation_id: "(held by Genie)" } });
+    expect(yes.events.at(-1)).toMatchObject({ event: "done", data: { state: "BROWSING", message: { order: { total_rupees: 300 } } } });
+    expect(yes.raw).not.toContain("cnf_");
+    expect(await ordersOf(id)).toHaveLength(1);
+  });
+
+  dbIt('streamed text never asks to place an order that has no preview', async () => {
+    const { token } = await tokenFor();
+    queue.push({ text: "**Lemon rice** is a good pick. Shall I place the order? It takes 20 minutes." });
+    const r = await stream(token, "chat/stream", { message: "is lemon rice good?" });
+    const streamed = r.events.filter((e) => e.event === "text").map((e) => e.data.text).join("");
+    expect(streamed).toBe("Lemon rice is a good pick. It takes 20 minutes.");
+    expect(r.events.at(-1)!.data.message.text).toBe(streamed);
+  });
+
+  dbIt("the Confirm button streams too, and errors before the stream starts are plain JSON", async () => {
+    const { token } = await tokenFor();
+    queue.push(...buildAndPreview());
+    const ref = (await say(token, "lemon rice DTEST02")).body.message.preview.ref;
+    expect(await stream(token, "confirm/stream", { preview_ref: "not-the-ref" })).toMatchObject({ status: 409, type: expect.stringMatching(/json/) });
+    const ok = await stream(token, "confirm/stream", { preview_ref: ref });
+    expect(ok.events.at(-1)).toMatchObject({ event: "done", data: { message: { order: { total_rupees: 300 } } } });
+    expect((await stream(null, "chat/stream", { message: "hi" })).status).toBe(401);
+    expect((await stream(token, "chat/stream", { message: "" })).status).toBe(400);
+  });
+
+  dbIt("a model error ends the stream with a done message saying nothing was ordered", async () => {
+    const { token } = await tokenFor();
+    queue.push({ status: 429 });
+    const r = await stream(token, "chat/stream", { message: "lemon rice" });
+    expect(r.events.at(-1)).toMatchObject({ event: "done", data: { message: { error: "MODEL_RATE_LIMITED", text: expect.stringMatching(/Nothing was ordered/) } } });
   });
 });

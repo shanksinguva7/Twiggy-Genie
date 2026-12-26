@@ -69,6 +69,16 @@ export function throttled(model: LanguageModel, throttle: Throttle): LanguageMod
           throw err;
         }
       },
+      // Genie streams; a 429 surfaces when the stream is opened.
+      wrapStream: async ({ doStream }) => {
+        await throttle.acquire();
+        try {
+          return await doStream();
+        } catch (err) {
+          if ((err as { statusCode?: number }).statusCode === 429) throttle.coolDown();
+          throw err;
+        }
+      },
     },
   });
 }

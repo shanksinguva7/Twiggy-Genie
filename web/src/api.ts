@@ -105,3 +105,50 @@ export type GenieMessage = {
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 export type Conversation = { configured: boolean; model: string | null; state: GenieState; messages: GenieMessage[]; pending_preview: PreviewCard | null };
 export type TurnResult = { message: GenieMessage; state: GenieState; cart: Cart | null };
+
+// ---------- streaming turns ----------
+
+export type GenieEvent =
+  | { type: "tool_start"; tool: string; args: Record<string, unknown>; by: TraceEntry["by"] }
+  | { type: "tool"; entry: TraceEntry }
+  | { type: "text"; text: string }
+  | { type: "text_reset" };
+
+// POSTs to a Genie /stream endpoint and reads its server-sent events. Each event goes to
+// onEvent as it arrives; the promise resolves with the final TurnResult ("done"). An error
+// before the stream starts comes back as JSON, as from api().
+export async function streamTurn(path: string, body: unknown, onEvent: (e: GenieEvent) => void): Promise<TurnResult> {
+  const token = getToken();
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "text/event-stream", ...(token && { authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.headers.get("content-type")?.startsWith("text/event-stream") || !res.body) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.error?.code ?? "http_error", data?.error?.message ?? `Request failed (${res.status})`);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let cut: number;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const event = /^event: (.+)$/m.exec(block)?.[1];
+      const data = /^data: (.+)$/m.exec(block)?.[1];
+      if (!event || !data) continue; // a ": ping" comment
+      const payload = JSON.parse(data);
+      if (event === "done") {
+        void reader.cancel();
+        return payload as TurnResult;
+      }
+      if (event === "error") throw new ApiError(500, payload.error?.code ?? "stream_error", payload.error?.message ?? "Genie stopped unexpectedly");
+      onEvent(payload as GenieEvent);
+    }
+  }
+  throw new ApiError(502, "stream_ended", "The connection to Genie closed before the reply finished");
+}

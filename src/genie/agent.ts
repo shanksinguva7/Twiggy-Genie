@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { generateText, jsonSchema, stepCountIs, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
+import { jsonSchema, stepCountIs, streamText, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AuthUser } from "../auth/tokens";
@@ -13,7 +13,7 @@ import { checkCart, hasLimits, narrowSearch, updateLimits, type CartFacts, type 
 import { isConfirmation } from "./matcher";
 import { openMcp, type GenieMcp, type McpCallResult } from "./mcp";
 import { systemPrompt } from "./prompt";
-import { asksToPlace, pairingHint, plainText, withoutPlaceQuestion } from "./replies";
+import { asksToPlace, pairingHint, plainText, sentenceStream, withoutPlaceQuestion } from "./replies";
 
 // Genie: one turn per user message (PLAN "Genie agent design", without streaming).
 //
@@ -68,6 +68,17 @@ export type MessageData = {
 };
 
 export type GenieMessage = { id: string; role: "user" | "assistant"; text: string; created_at: string } & MessageData;
+
+// What a turn reports while it runs, for the streaming endpoint. A tool call is announced
+// when it starts and again with its result; text comes a sentence at a time, already
+// cleaned like the final reply. "text_reset" drops text from a step that then called a
+// tool. The final message (the same TurnResult the JSON endpoint returns) replaces it all.
+export type GenieEvent =
+  | { type: "tool_start"; tool: string; args: Record<string, unknown>; by: TraceEntry["by"] }
+  | { type: "tool"; entry: TraceEntry }
+  | { type: "text"; text: string }
+  | { type: "text_reset" };
+export type Emit = (event: GenieEvent) => void;
 export type TurnResult = { message: GenieMessage; state: GenieState; cart: Record<string, any> | null };
 export type ConversationView = { state: GenieState; messages: GenieMessage[]; pending_preview: PreviewCard | null };
 
@@ -76,7 +87,7 @@ export type GenieDeps = {
   // Undefined when no API key is configured: chat answers 503, confirming still works.
   model?: LanguageModel;
   modelId?: string;
-  providerOptions?: Parameters<typeof generateText>[0]["providerOptions"];
+  providerOptions?: Parameters<typeof streamText>[0]["providerOptions"];
   // Resolved per turn, so tests can point it at a server started on a random port.
   mcpUrl: () => string;
   turnTimeoutMs?: number;
@@ -226,9 +237,12 @@ export function createGenie(deps: GenieDeps) {
   }
 
   // A call Genie's own code makes (cart snapshot, place_order), traced like the model's.
-  async function codeCall(mcp: GenieMcp, trace: TraceEntry[], name: string, args: Record<string, unknown>): Promise<McpCallResult> {
+  async function codeCall(mcp: GenieMcp, trace: TraceEntry[], name: string, args: Record<string, unknown>, emit?: Emit): Promise<McpCallResult> {
+    const entry = traceEntry(name, args, { ok: true, data: {}, text: "" }, "genie");
+    emit?.({ type: "tool_start", tool: name, args: entry.args, by: "genie" });
     const r = await mcp.call(name, args);
     trace.push(traceEntry(name, args, r, "genie"));
+    emit?.({ type: "tool", entry: trace.at(-1)! });
     return r;
   }
 
@@ -238,7 +252,7 @@ export function createGenie(deps: GenieDeps) {
   }
 
   // The user's yes (typed or the Confirm button) for the pending preview.
-  async function confirmPending(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string): Promise<TurnResult> {
+  async function confirmPending(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string, emit?: Emit): Promise<TurnResult> {
     const userAt = new Date();
     await saveMessage(user.id, "user", userText, {}, userAt);
     const trace: TraceEntry[] = [];
@@ -255,8 +269,8 @@ export function createGenie(deps: GenieDeps) {
     }
 
     const acknowledgements = preview.required_acknowledgements.includes("HIGH_VALUE") ? ["HIGH_VALUE"] : [];
-    const placed = await codeCall(mcp, trace, "place_order", { confirmation_id: conv.pendingConfirmationId, acknowledgements });
-    const cartResult = await codeCall(mcp, trace, "view_cart", {});
+    const placed = await codeCall(mcp, trace, "place_order", { confirmation_id: conv.pendingConfirmationId, acknowledgements }, emit);
+    const cartResult = await codeCall(mcp, trace, "view_cart", {}, emit);
     const cart = cartResult.ok ? cartResult.data : null;
 
     let text: string;
@@ -284,10 +298,15 @@ export function createGenie(deps: GenieDeps) {
     return { message, state, cart };
   }
 
-  async function modelTurn(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string, model: LanguageModel): Promise<TurnResult> {
+  async function modelTurn(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string, model: LanguageModel, emit?: Emit): Promise<TurnResult> {
     const userAt = new Date();
     await saveMessage(user.id, "user", userText, {}, userAt);
     const trace: TraceEntry[] = [];
+    const record = (entry: TraceEntry) => {
+      trace.push(entry);
+      emit?.({ type: "tool", entry });
+    };
+    const call = (name: string, args: Record<string, unknown>) => codeCall(mcp, trace, name, args, emit);
     let seen = conv.seenDishes as SeenDish[];
     // The latest successful preview in this turn; a later cart edit in the same turn voids it.
     let preview: Record<string, any> | null = null;
@@ -301,7 +320,7 @@ export function createGenie(deps: GenieDeps) {
     let ungroundedTries = 0;
     let offerTries = 0;
 
-    const before = await codeCall(mcp, trace, "view_cart", {});
+    const before = await call("view_cart", {});
     // Dishes in the cart may be edited ("make it two") without being picked again.
     let cart: Record<string, any> | null = before.ok ? before.data : null;
     const inCart = (id: string) => Boolean(cart?.lines?.some((l: { dish_id: string }) => l.dish_id === id));
@@ -315,6 +334,7 @@ export function createGenie(deps: GenieDeps) {
         inputSchema: jsonSchema(schema as Parameters<typeof jsonSchema>[0]),
         execute: async (input: unknown) => {
           const args = narrowSearch(limits, info.name, (input ?? {}) as Record<string, unknown>);
+          emit?.({ type: "tool_start", tool: info.name, args, by: "model" });
           const blocked = info.name === "preview_order" ? await limitProblems() : null;
           const dishId = String(args.dish_id ?? "");
           const unpicked = info.name === "add_to_cart" && !choices.chosen.includes(dishId) && !inCart(dishId);
@@ -323,7 +343,7 @@ export function createGenie(deps: GenieDeps) {
             : unpicked
               ? { ok: false, error: { code: "NOT_CHOSEN", message: `The user hasn't picked ${dishId}.`, hint: NOT_CHOSEN_HINT }, text: `The user hasn't picked ${dishId}.` }
               : await mcp.call(info.name, args);
-          trace.push(traceEntry(info.name, args, r, "model"));
+          record(traceEntry(info.name, args, r, "model"));
           if (blocked) {
             preview = null;
             pendingId = null;
@@ -371,12 +391,12 @@ export function createGenie(deps: GenieDeps) {
           }
         }
         if (problems.length && (offerTries++ < UNGROUNDED_RETRIES || valid.length === 0)) {
-          trace.push({ tool: "offer_dishes", args: { question, dish_ids }, ok: false, summary: short(problems.join(" ")), by: "model", error_code: "INVALID_OFFER" });
+          record({ tool: "offer_dishes", args: { question, dish_ids }, ok: false, summary: short(problems.join(" ")), by: "model", error_code: "INVALID_OFFER" });
           return { error: { code: "INVALID_OFFER", message: problems.join(" "), hint: "Offer only open dishes from this conversation's search or menu results that fit the user's limits." } };
         }
         choices = { ...choices, offered: valid };
         asked = { question, options: valid.map((o) => o.label) };
-        trace.push({ tool: "offer_dishes", args: { question, dish_ids }, ok: true, summary: question, by: "model" });
+        record({ tool: "offer_dishes", args: { question, dish_ids }, ok: true, summary: question, by: "model" });
         return { shown: valid.map((o) => o.label) };
       },
     });
@@ -404,7 +424,7 @@ export function createGenie(deps: GenieDeps) {
         const bad = ungrounded(options, vocabulary(seen));
         if (bad.length && ungroundedTries < UNGROUNDED_RETRIES) {
           ungroundedTries++;
-          trace.push({ tool: "ask_user", args: { question, options }, ok: false, summary: `Not in any search result: ${bad.join(", ")}`, by: "model", error_code: "UNGROUNDED_OPTIONS" });
+          record({ tool: "ask_user", args: { question, options }, ok: false, summary: `Not in any search result: ${bad.join(", ")}`, by: "model", error_code: "UNGROUNDED_OPTIONS" });
           return {
             error: {
               code: "UNGROUNDED_OPTIONS",
@@ -417,7 +437,7 @@ export function createGenie(deps: GenieDeps) {
         // Still off after a retry: keep only the grounded options (none if fewer than two).
         const kept = options.filter((o) => !bad.includes(o));
         asked = { question, options: kept.length >= 2 ? kept : [] };
-        trace.push({ tool: "ask_user", args: { question, options }, ok: true, summary: question, by: "model" });
+        record({ tool: "ask_user", args: { question, options }, ok: true, summary: question, by: "model" });
         return { asked: true };
       },
     });
@@ -425,13 +445,13 @@ export function createGenie(deps: GenieDeps) {
     // Why the cart can't be previewed under the user's limits, or null when it can.
     async function limitProblems(): Promise<string[] | null> {
       if (!hasLimits(limits)) return null;
-      const r = await codeCall(mcp, trace, "view_cart", {});
+      const r = await call("view_cart", {});
       if (!r.ok || !r.data.lines?.length) return null;
       const known = new Map(seen.map((d) => [d.id, d]));
       // A dish the model added without seeing it in a result: read its facts from the menu.
       const needFacts = limits.veg_only || limits.avoid_allergens?.length;
       if (needFacts && r.data.restaurant?.id && r.data.lines.some((l: { dish_id: string }) => !known.has(l.dish_id))) {
-        const menu = await codeCall(mcp, trace, "get_menu", { restaurant_id: r.data.restaurant.id, include_unsafe: true });
+        const menu = await call("get_menu", { restaurant_id: r.data.restaurant.id, include_unsafe: true });
         if (menu.ok) for (const d of rememberDishes([], menu.data, "get_menu")) known.set(d.id, d);
       }
       const facts = (id: string): DishFacts | undefined => {
@@ -458,7 +478,7 @@ export function createGenie(deps: GenieDeps) {
     let steps = 0;
     let error: string | undefined;
     try {
-      const result = await generateText({
+      const result = streamText({
         model,
         system,
         messages: [...history, { role: "user", content: userText }],
@@ -475,13 +495,26 @@ export function createGenie(deps: GenieDeps) {
 
 ${LAST_STEP_NOTE}` } : undefined),
       });
-      steps = result.steps.length;
-      text = result.text.trim();
+      // Read the whole stream: it drives the tool calls. Text goes out a sentence at a time.
+      const sentences = sentenceStream((t) => emit?.({ type: "text", text: t }), () => preview !== null);
+      let failed: unknown;
+      for await (const part of result.fullStream) {
+        if (part.type === "text-delta") sentences.push(part.text);
+        else if (part.type === "start-step" && sentences.started()) {
+          sentences.reset();
+          emit?.({ type: "text_reset" });
+        } else if (part.type === "error") failed = part.error;
+      }
+      if (failed) throw failed;
+      sentences.flush();
+      steps = (await result.steps).length;
+      text = (await result.text).trim();
       if (asked) {
         question = asked;
         text = text ? `${text}\n\n${asked.question}` : asked.question;
       }
-      usage = { input_tokens: result.totalUsage.inputTokens ?? 0, output_tokens: result.totalUsage.outputTokens ?? 0 };
+      const total = await result.totalUsage;
+      usage = { input_tokens: total.inputTokens ?? 0, output_tokens: total.outputTokens ?? 0 };
     } catch (err) {
       // The provider's message says what it rejected (a schema, a rate limit). The API key
       // travels in a header, never in these messages.
@@ -511,7 +544,7 @@ ${LAST_STEP_NOTE}` } : undefined),
     if (card && !asksToPlace(text)) text = `${text} Place this order? Say yes, or tell me what to change.`.trim();
     if (!text) text = card ? "Here's your order. Place this order? Say yes, or tell me what to change." : "Sorry, I couldn't work that out. Could you say it another way?";
 
-    const after = await codeCall(mcp, trace, "view_cart", {});
+    const after = await call("view_cart", {});
     cart = after.ok ? after.data : null;
     const state: GenieState = card ? "AWAITING_CONFIRMATION" : stateForCart(cart);
     await saveConversation(user.id, {
@@ -549,7 +582,7 @@ ${LAST_STEP_NOTE}` } : undefined),
       return { state: conv.state, messages, pending_preview: (conv.pendingPreview as PreviewCard | null) ?? null };
     },
 
-    async chat(user: AuthUser, token: string, text: string): Promise<TurnResult> {
+    async chat(user: AuthUser, token: string, text: string, emit?: Emit): Promise<TurnResult> {
       return exclusive(user.id, async () => {
         let conv = await loadConversation(user.id);
         conv = { ...conv, limits: updateLimits(conv.limits as Limits, text), choices: updateChoices(conv.choices as Choices, text) };
@@ -557,13 +590,13 @@ ${LAST_STEP_NOTE}` } : undefined),
         if (!confirming && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
         const mcp = await openMcp(deps.mcpUrl(), token);
         try {
-          if (confirming) return await confirmPending(user, conv, mcp, text);
+          if (confirming) return await confirmPending(user, conv, mcp, text, emit);
           if (conv.state === "AWAITING_CONFIRMATION") {
             // Not a yes: the preview is discarded and the message goes to the model.
             await saveConversation(user.id, { state: "BUILDING_CART", pendingConfirmationId: null, pendingPreview: null });
             conv = { ...conv, state: "BUILDING_CART", pendingConfirmationId: null, pendingPreview: null };
           }
-          return await modelTurn(user, conv, mcp, text, deps.model!);
+          return await modelTurn(user, conv, mcp, text, deps.model!, emit);
         } finally {
           await mcp.close();
         }
@@ -571,7 +604,7 @@ ${LAST_STEP_NOTE}` } : undefined),
     },
 
     // The Confirm button: only for the preview that is pending now.
-    async confirm(user: AuthUser, token: string, previewRef: string): Promise<TurnResult> {
+    async confirm(user: AuthUser, token: string, previewRef: string, emit?: Emit): Promise<TurnResult> {
       return exclusive(user.id, async () => {
         const conv = await loadConversation(user.id);
         const pending = conv.pendingPreview as PreviewCard | null;
@@ -580,7 +613,7 @@ ${LAST_STEP_NOTE}` } : undefined),
         }
         const mcp = await openMcp(deps.mcpUrl(), token);
         try {
-          return await confirmPending(user, conv, mcp, "Confirm");
+          return await confirmPending(user, conv, mcp, "Confirm", emit);
         } finally {
           await mcp.close();
         }

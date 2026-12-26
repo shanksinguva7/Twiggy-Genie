@@ -1,5 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { api, ApiError, type Cart, type Conversation, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
+import { api, ApiError, streamTurn, type Cart, type Conversation, type GenieEvent, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
+
+// The turn in progress, built from streamed events: tool calls as they start and finish,
+// and the reply text so far. The final message replaces it.
+type LiveTool = { tool: string; args: Record<string, unknown>; by: TraceEntry["by"]; entry?: TraceEntry };
+type Live = { tools: LiveTool[]; text: string };
+
+function step(live: Live, e: GenieEvent): Live {
+  switch (e.type) {
+    case "tool_start":
+      return { ...live, tools: [...live.tools, { tool: e.tool, args: e.args, by: e.by }] };
+    case "tool": {
+      const i = live.tools.findLastIndex((t) => t.tool === e.entry.tool && !t.entry);
+      const tools = i < 0 ? [...live.tools, { ...e.entry, entry: e.entry }] : live.tools.map((t, j) => (j === i ? { ...t, entry: e.entry } : t));
+      return { ...live, tools };
+    }
+    case "text":
+      return { ...live, text: live.text + e.text };
+    case "text_reset":
+      return { ...live, text: "" };
+  }
+}
 
 const SUGGESTIONS = ["Order something spicy under ₹300 that arrives in 30 minutes", "Show me South Indian places nearby", "Where is my order?"];
 
@@ -11,6 +32,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editHint, setEditHint] = useState(false);
+  const [live, setLive] = useState<Live | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
@@ -28,7 +50,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
   // otherwise take for a cleanup function.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages, busy]);
+  }, [messages, busy, live]);
 
   function apply(r: TurnResult) {
     setMessages((m) => [...m, r.message]);
@@ -37,16 +59,18 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
     if (r.message.order || r.message.trace?.some((t) => t.ok && (t.tool === "cancel_order" || t.tool === "track_order"))) onOrder();
   }
 
-  async function run(userText: string, call: () => Promise<TurnResult>) {
+  async function run(userText: string, path: string, body: unknown) {
     setError(null);
     setEditHint(false);
     setBusy(true);
+    setLive({ tools: [], text: "" });
     setMessages((m) => [...m, { id: `local-${Date.now()}`, role: "user", text: userText, created_at: new Date().toISOString() }]);
     try {
-      apply(await call());
+      apply(await streamTurn(path, body, (e) => setLive((l) => step(l ?? { tools: [], text: "" }, e))));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not reach Genie. Check your connection and try again.");
     } finally {
+      setLive(null);
       setBusy(false);
       input.current?.focus();
     }
@@ -56,9 +80,9 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
     const message = t.trim();
     if (!message || busy) return;
     setDraft("");
-    void run(message, () => api<TurnResult>("/genie/chat", { body: { message } }));
+    void run(message, "/genie/chat/stream", { message });
   };
-  const confirm = (ref: string) => void run("Confirm", () => api<TurnResult>("/genie/confirm", { body: { preview_ref: ref } }));
+  const confirm = (ref: string) => void run("Confirm", "/genie/confirm/stream", { preview_ref: ref });
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -104,7 +128,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
             onTrack={() => send("Where is my order?")}
           />
         ))}
-        {busy && <div className="msg assistant thinking">Genie is thinking…</div>}
+        {busy && <LiveTurn live={live} />}
         <div ref={end} />
       </div>
       {error && <p className="error">{error}</p>}
@@ -209,6 +233,28 @@ function Preview({ p, current, busy, onConfirm, onEdit }: { p: PreviewCard; curr
         </div>
       ) : (
         <p className="muted small">This preview is no longer active.</p>
+      )}
+    </div>
+  );
+}
+
+function LiveTurn({ live }: { live: Live | null }) {
+  const tools = live?.tools ?? [];
+  return (
+    <div className="msg assistant live" aria-live="polite">
+      {live?.text ? <p>{live.text}</p> : <p className="thinking">Genie is thinking…</p>}
+      {tools.length > 0 && (
+        <ol className="trace live-trace">
+          {tools.map((t, i) => (
+            <li key={i} className={t.entry && !t.entry.ok ? "bad" : ""}>
+              <div>
+                <span className={`by ${t.by}`}>{t.by === "model" ? "model" : "app"}</span> <code>{t.tool}</code>{" "}
+                {!t.entry ? <span className="muted">running…</span> : t.entry.ok ? "✓" : <span className="code">{t.entry.error_code}</span>}
+              </div>
+              {Object.keys(t.args).length > 0 && <code className="args">{JSON.stringify(t.args)}</code>}
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );
