@@ -480,6 +480,9 @@ export function createGenie(deps: GenieDeps) {
     try {
       const result = streamText({
         model,
+        // The error part in the stream is handled below and logged in one trimmed line; the
+        // SDK's default would print the whole provider error object, request body included.
+        onError: () => {},
         system,
         messages: [...history, { role: "user", content: userText }],
         tools,
