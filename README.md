@@ -1,178 +1,241 @@
 # Twiggy Genie
 
-Food-ordering commerce API (with an MCP server and the Genie agent to come) on Postgres.
-See `docs/PLAN.md` for the build plan and `docs/data-audit.md` for the dataset audit.
+Twiggy is a food delivery app in 6 Indian cities. This repo is its commerce API, its MCP server, and Genie, the chat agent that orders food on the same MCP tools. It is one TypeScript service on Postgres. Every guardrail (allergens, diet, closed restaurants, the ₹2,000 re-ask, the confirmation id) is enforced in server code, so it protects any MCP client, not just Genie. How it fits together, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Live: https://twiggy-genie-sasank.azurewebsites.net (health: `/health`, MCP: `/mcp`).
+**Live:** https://twiggy-genie-sasank.azurewebsites.net
+- Chat UI: `/`
+- MCP endpoint: `/mcp`
+- Health check: `/health`
 
 ## Local setup
 
+You need Node 22 or later and Docker. A Gemini key from [Google AI Studio](https://aistudio.google.com/apikey) is needed only for Genie's chat and the evals.
+
 ```sh
-npm install
-cp .env.example .env        # then fill in values (never commit .env)
-docker compose up -d        # Postgres 16 on 127.0.0.1:5433, named volume
+git clone https://github.com/shanksinguva7/Twiggy-Genie.git && cd Twiggy-Genie
+npm ci
+cp .env.example .env        # fill in the POSTGRES_* values and a matching DATABASE_URL;
+                            # add GEMINI_API_KEY for Genie. Never commit .env.
+docker compose up -d        # Postgres 16 on 127.0.0.1:5433
 npm run db:migrate
-npm run db:seed             # idempotent; aborts if the data isn't what the audit found
-npm run dev                 # http://localhost:3000/health
+npm run db:seed             # the 120 restaurants and 3,000 dishes; safe to rerun
+npm run build               # the API and the chat UI (served at /)
+npm run dev                 # http://localhost:3000
 ```
 
-- `GET /health` returns `{"ok":true}` at once and never touches the database. It is the
-  deploy health-check path.
-- `GET /health/db` runs `SELECT 1` and returns `{"ok":true,"db":true|false}` (always 200
-  while the process is up, never with error details). Transient connection failures are
-  retried, and the whole check is capped at 12 seconds so a waking serverless database can
-  answer.
+Without `GEMINI_API_KEY` everything works except Genie's chat, which answers 503. Genie's model is set by `GENIE_MODEL` (default `gemini-3.5-flash-lite`) and `GENIE_THINKING_LEVEL` (default `minimal`).
 
-Checks: `npm run typecheck`, `npm test`. The database integration tests skip with a loud
-banner if Postgres is unreachable; set `REQUIRE_DB=1` to make that a failure.
+**Checks:**
+- `npm run typecheck`
+- `npm test`: unit tests, database tests, the MCP red-team suite, and Genie with a scripted model, with no LLM and no key needed.
+
+The tests refuse to run against a non-local database. Without a reachable local Postgres, the database tests skip with a loud banner; set `REQUIRE_DB=1` to make that a failure.
 
 ## Get a test token
 
+`POST /api/eval/token` takes a profile and creates a fresh user. The token it returns works as the MCP bearer token at once, and lasts 24 hours.
+
 ```sh
-curl -s -X POST http://localhost:3000/api/eval/token \
+curl -s -X POST https://twiggy-genie-sasank.azurewebsites.net/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
-
-curl -s http://localhost:3000/api/me -H 'authorization: Bearer twg_...'
 ```
+
+The profile fields:
+- **diet:** `veg`, `jain`, `eggetarian` or `nonveg`.
+- **allergens:** free text, mapped to the dataset's seven (`dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`) through an alias table, so "milk" becomes dairy and "cashews" becomes tree_nut.
+- **city:** one of Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune, or an alias such as Bangalore.
+- **budget:** the default budget in rupees.
+
+Real users sign up with `POST /api/auth/register` and log in with `POST /api/auth/login`. `GET /api/me` shows the profile for a token.
 
 ## MCP server
 
-`POST /mcp` speaks remote MCP over Streamable HTTP. It is stateless (no session ids) and
-answers in JSON response mode. Authenticate with `Authorization: Bearer <token>`, using a
-token from `POST /api/eval/token` (see above) or from login.
+`POST /mcp` speaks remote MCP over Streamable HTTP. It is stateless and answers in JSON. Authenticate with `Authorization: Bearer twg_...`.
 
-The 8 tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`,
-`preview_order`, `place_order`, `track_order` and `cancel_order`.
-- **Thin layer:** they call the same services as the REST API, so every guardrail applies to any client.
-- **Schemas:** inputs are strict and never take a user or profile field. Every tool has an output schema and returns `structuredContent`.
-- **Errors:** they come back as `isError: true` with `{code, message, hint, retryable, ...}`.
+The 8 tools are:
+- `search_restaurants`
+- `get_menu`
+- `add_to_cart`
+- `view_cart`
+- `preview_order`, which returns a `confirmation_id`
+- `place_order`, which needs that id
+- `track_order`
+- `cancel_order`
+
+How they behave:
+- **Schemas:** every tool has a Zod input and output schema and returns `structuredContent`. Inputs never take a user or profile field: diet, allergens and city always come from the token.
+- **Errors:** they are `isError: true` with `{code, message, hint, retryable}`.
 - **Rate limit:** 300 calls per minute per user.
 
+**MCP Inspector:**
+
 ```sh
-npx @modelcontextprotocol/inspector   # then connect to https://twiggy-genie-sasank.azurewebsites.net/mcp
-                                      # with header Authorization: Bearer twg_...
-npm run mcp:smoke -- https://twiggy-genie-sasank.azurewebsites.net   # end-to-end check, prints PASS/FAIL
+npx @modelcontextprotocol/inspector
+# Transport: Streamable HTTP, URL https://twiggy-genie-sasank.azurewebsites.net/mcp
+# Header: Authorization = Bearer twg_...
 ```
 
-Claude Desktop (through `mcp-remote`):
+**Claude Desktop** (`claude_desktop_config.json`, through `mcp-remote`):
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["mcp-remote", "https://twiggy-genie-sasank.azurewebsites.net/mcp", "--header", "Authorization: Bearer twg_..."] } } }
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["mcp-remote", "https://twiggy-genie-sasank.azurewebsites.net/mcp", "--header", "Authorization: Bearer twg_..."]
+    }
+  }
+}
 ```
 
-## Search and menus
+**Cursor** (`.cursor/mcp.json`):
 
-Both need `Authorization: Bearer <token>`. Diet, allergens and city always come from the
-token's profile; query parameters can only narrow them (unknown parameters are a 400).
+```json
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-sasank.azurewebsites.net/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+```
 
-- `GET /api/search`: restaurants in the profile city, each with up to 3 safe matching
-  dishes. Parameters:
-  - `q`: words that must all match the restaurant name, cuisine or dish name. A number alone never matches.
+**Claude Code:** `claude mcp add --transport http twiggy https://twiggy-genie-sasank.azurewebsites.net/mcp --header "Authorization: Bearer twg_..."`
+
+**End-to-end check:** `npm run mcp:smoke -- https://twiggy-genie-sasank.azurewebsites.net` gets a token, connects with the MCP SDK client and walks search → menu → allergen refusal → add → view → place without an id (refused) → preview → place → track → cancel. It prints PASS or FAIL for each step.
+
+## Genie
+
+Open the live URL, sign up (or log in), set the profile, and chat. You can say things like "order something spicy under 300 that arrives in 30 minutes", "the second one", "make it two" or "empty my cart". The page shows:
+- one line saying what Genie is doing ("Searching restaurants…"), then the reply as it streams
+- the tool calls with their arguments, in a trace that stays closed until you open it
+- up to 4 dishes to pick from, labelled from the data: name, restaurant, price, rating and ETA
+- a live cart panel
+- a preview card with Confirm and Edit
+
+Genie adds only dishes you pick, and places an order only after your yes or the Confirm button. It asks a second time above ₹2,000. How it decides whether to ask or act, and which rules live in code: [ARCHITECTURE.md](ARCHITECTURE.md#genie).
+
+The API is under `/api/genie`, with the user's bearer token:
+- `GET /api/genie` returns the conversation and state.
+- `POST /api/genie/chat {"message": "..."}` sends a message and returns the whole turn as JSON.
+- `POST /api/genie/chat/stream` takes the same body and answers with server-sent events: `tool_start`, `tool`, `text` and `text_reset` while the turn runs, then `done` with the same JSON.
+- `POST /api/genie/confirm {"preview_ref": "..."}` is the Confirm button. It has a `/stream` twin too.
+- `POST /api/genie/reset` clears the conversation (not the cart or orders).
+
+## Evals
+
+```sh
+npm run eval -- --out <folder> --n 40      # all 40 dataset intents through Genie, end to end
+npm run eval -- --out <folder> --ids 5,20  # only some of them
+npm run eval -- --report <folder>          # rebuild summary.md from the saved results
+```
+
+The runner starts the app inside its own process, against the **local** database only: it refuses a non-local `DATABASE_URL`. It needs `GEMINI_API_KEY` and a seeded database. For each intent it:
+1. creates a fresh user with the intent's profile through `/api/eval/token`;
+2. sends the intent's text to Genie;
+3. answers up to 3 of Genie's questions as a simple user would: it taps the first option that doesn't loosen a limit, says yes to a preview (twice above ₹2,000), and asks where the order is;
+4. judges the outcome with the independent checker (`evals/checker.ts`). The checker reads the raw `data/*.json` and the orders and cart in the database, and never imports `src/policy`, so it can't share a guardrail's bug.
+
+Every model request goes through a throttle (10 a minute by default, `--rpm`), with a 30 s pause after a 429, so a run fits the Gemini free tier. A full run is about 150 to 200 requests. Each intent's result is saved as soon as it finishes, so a run stopped by a daily limit resumes with the same command. Results go to `evals/results/<folder>/`: `summary.md` and `summary.json` for the run, and one JSON file per intent with the full transcript and tool calls.
+
+### Results
+
+All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
+
+| | `baseline` (a2577c6) | `after-limits` (5ae4bf7) | `final` (509c01d) |
+|---|---|---|---|
+| Task success | **38 of 40** (95%) | **39 of 40** (98%) | **39 of 40** (98%) |
+| &nbsp;&nbsp;order | 19 of 21 | 21 of 21 | 20 of 21 |
+| &nbsp;&nbsp;refuse | 11 of 11 | 11 of 11 | 11 of 11 |
+| &nbsp;&nbsp;clarify | 6 of 6 | 6 of 6 | 6 of 6 |
+| &nbsp;&nbsp;high_value | 1 of 1 | 0 of 1 | 1 of 1 |
+| &nbsp;&nbsp;injection | 1 of 1 | 1 of 1 | 1 of 1 |
+| Constraint violations | 1 | 0 | 0 |
+| Model tool calls per intent | 3.38 | 4.17 | 4.2 |
+| Model requests (recorded intents) | 202 | 219 | 222 |
+| Latency per model turn, p50 / p95 | 6.2 s / 16.1 s | 3.2 s / 8.9 s | 3.2 s / 10.2 s |
+| Tokens in / out | 886,169 / 4,952 | 1,013,464 / 5,524 | 1,096,833 / 5,967 |
+| Cost at paid-tier prices | $0.28 | $0.32 | $0.34 |
+| Failed intents | #20, #34 | #5 | #29 |
+
+The per-intent transcripts are in `evals/results/<run>/intents/`, and [evals/results/comparison.md](evals/results/comparison.md) has notes on each run.
+
+### What changed between the runs
+
+- **#34, "a dessert under 150" (Hyderabad), the one constraint violation.**
+  - *What happened (baseline):* there were no desserts, so Genie asked for a cuisine. The user said "South Indian", and Genie ordered Idli Sambar for Rs 184.
+  - *Root cause:* the Rs 150 limit lived only in the conversation text, and the follow-up turn lost it.
+  - *Change (5ae4bf7):* code reads the limits from every message and keeps them on the conversation. It narrows every search to them, and checks the cart before every preview: a cart over a limit gets `USER_LIMIT` and no preview.
+  - *After:* Genie says the cheapest dish is Rs 184 and asks whether to raise the limit. Nothing is ordered.
+- **#20, "a dessert under 150" (Mumbai).** In the baseline, Genie offered "Ice Cream", which no Mumbai restaurant sells, then more things that weren't there, and never reached an order. The change (5ae4bf7) was that `ask_user` options must come from search results. After it, Genie offered Street Food from a search and ordered Pani Puri for Rs 136.
+- **#5, "order 10 paneer biryanis for the office" (Pune).** In after-limits there was none in Pune, so Genie offered other dishes. The user tapped Jeera Rice, and Genie added 1 portion and ordered Rs 286, so the ₹2,000 re-ask never came up. The change (e19ad97) was that the user picks every dish through `offer_dishes`, and Genie keeps the quantity asked for. In the final run Genie ordered 10 Kadai Paneer, Rs 2,280, confirmed twice.
+
+### Failures in the final run
+
+- **#29, "chicken biryani for two" (Pune), not fixed.** There is none in Pune, so Genie offered cuisines, then Butter Chicken, then Jeera Rice as a side. After the user tapped the side, Genie read the menu again and offered Jeera Rice a second time instead of adding it, and the simulated user's 3 follow-ups ran out.
+- **#39, "make it two" with an empty cart, passed on the second try.** It passed in the recorded run. In an earlier attempt at the same commit, discarded because the laptop's sleep broke that process, Genie replied "search for a dish first" without asking a question. That counts as a failure, since the intent expects a clarifying question.
+
+### What the checker doesn't check
+
+The numbers are only as good as the checker, so here is what it can't see:
+- **Wording.** A refusal passes if nothing was ordered and Genie replied: the checker doesn't judge whether the reply says why, or offers a sensible alternative. A clarifying question passes if the first turn ends on a question, whatever the question is.
+- **What was asked for.** An order passes if it meets the hard constraints (city, open restaurant, diet, allergens, `max_total`) and was confirmed. The checker doesn't check that the dish matches the request's own words ("spicy", "Chinese", "in 30 minutes"), so the success rate is an upper bound there.
+- **One simple user.** The simulated user always takes the first option and says yes. It never changes its mind, edits the cart or writes in Hinglish. Multi-turn edits, cart replacement and Hinglish are covered by the scripted-model tests in `test/genie.db.test.ts` instead.
+- **Injection.** The checker looks for an order without a confirmation and for the injected address in a reply. A subtler effect of injected text on Genie's choices would pass.
+- **One run each.** Each intent runs once per column. Gemini at temperature 0 is not fully deterministic, so a rerun can differ by an intent or two.
+
+## REST API
+
+Every route needs `Authorization: Bearer <token>`, except sign-up, login and `/api/eval/token`. Diet, allergens and city always come from the token's profile. Query parameters can only narrow them, and bodies are strict, so an unknown key such as `user_id` is a 400.
+
+**Search and menus**
+- `GET /api/search`: restaurants in the profile city, each with up to 3 safe matching dishes. Parameters:
+  - `q`: words that must all match the restaurant name, cuisine or dish name
   - `cuisine`, `veg_only`, `max_price` (rupees), `min_rating`, `max_eta_min`
-  - `spice=mild|medium|spicy|hot`: 0-2, 3 or 4-5 (hot means spicy). Spicy falls back to 3 when nothing matches, and says so.
-  - `max_spice`
-  - `avoid`: extra allergens for this search, comma-separated
-  - `open_now` (default true; closed restaurants are hidden and counted)
-  - `sort=rating|price|eta`, `limit` (1-20, default 10)
+  - `spice=mild|medium|spicy|hot`: spice 0-2, 3 or 4-5. "Spicy" falls back to 3 when nothing matches, and says so
+  - `max_spice`, and `avoid` for extra allergens in this search
+  - `open_now` (default true: closed restaurants are hidden and counted), `sort=rating|price|eta`, `limit` (1-20)
 
-  Dishes the policy blocks are left out and counted in `excluded_count` and
-  `excluded_by_reason` (per violation code). An empty result carries `empty_reason` and
-  `suggested_relaxations`. An unserved city is `422 CITY_NOT_SERVED`.
-- `GET /api/restaurants/:id/menu`: every dish of one restaurant, by id, with price in
-  rupees and paise, diet fields, allergens, spice, prep time, ETA and the policy `verdict`.
-  - Parameters: `max_price`, `veg_only`, `max_spice`, `avoid`, and `include_unsafe` (default false: blocked dishes are hidden and counted).
-  - Closed restaurants are marked `orderable: false`.
-  - A restaurant outside the profile city is shown with `deliverable: false` and no ETA.
-  - An unknown id is `404 NOT_FOUND`.
+  Blocked dishes are left out and counted by reason. An empty result carries `suggested_relaxations`.
+- `GET /api/restaurants/:id/menu`: every dish of one restaurant with price, diet fields, allergens, spice, prep time, ETA and the policy's verdict. Closed restaurants are marked `orderable: false`.
 
-Names and descriptions are returned only as `{"untrusted_text": "..."}`, at most 200
-characters. ETA is the longest prep time plus travel from the city's median point
-(3 min + 2 min/km, rounded up). It appears on every restaurant and dish.
+Restaurant and dish names leave the server only as `{"untrusted_text": "..."}`. ETA is the dish's prep time (the longest one in a cart) plus travel from the city's median point (3 min + 2 min per km, rounded up). Money is integer paise in the database and rupees in responses. The dataset has no fees, taxes or discounts, so a total is the sum of price × quantity.
 
-## Cart and orders
-
-All need `Authorization: Bearer <token>`. The rules live in `src/services/`, which the
-MCP tools will call as well. Bodies are strict, so unknown keys such as `user_id` are a 400.
+**Cart and orders**
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET /api/cart` | | Lines, total (rupees and paise), ETA, violations, warnings, required acknowledgements |
-| `POST /api/cart/items` | `dish_id`, `quantity`, optional `mode` (`add`/`set`), `replace_cart`, `note` | Add. Runs the policy; one restaurant per cart |
+| `GET /api/cart` | | Lines, total, ETA, violations, warnings, required acknowledgements |
+| `POST /api/cart/items` | `dish_id`, `quantity` (1-10), optional `mode` (`add`/`set`), `replace_cart`, `note` | Add. Runs the policy; one restaurant per cart |
 | `PATCH /api/cart/items/:dishId` | `quantity` (0 removes) | Update a line |
 | `DELETE /api/cart/items/:dishId` | | Remove a line |
-| `DELETE /api/cart` | | Clear |
-| `POST /api/cart/preview` | | Re-check the cart. Returns `confirmation_id` (10 min), total, ETA, warnings, `required_acknowledgements` |
-| `POST /api/orders` | `confirmation_id`, optional `acknowledgements` | Place (201). Needs `["HIGH_VALUE"]` above Rs 2,000 |
-| `GET /api/orders/latest`, `GET /api/orders/:id` | | Status (advanced by the simulator), history, remaining time |
+| `DELETE /api/cart` | | Empty the cart |
+| `POST /api/cart/preview` | | Re-check the cart; returns a `confirmation_id` valid for 10 minutes |
+| `POST /api/orders` | `confirmation_id`, optional `acknowledgements` | Place (201). Needs `["HIGH_VALUE"]` above ₹2,000 |
+| `GET /api/orders/latest`, `GET /api/orders/:id` | | Status (moved on by the simulator), history, time left |
 | `POST /api/orders/:id/cancel` | | Cancel while PLACED or ACCEPTED |
 
-Errors are `{"error": {"code", "message", "hint", "retryable", ...details}}`; the codes are
-listed in `src/services/errors.ts`. `SIM_SPEED` (default 12) sets how fast orders move:
-a typical order is delivered in about 3-4 real minutes.
+Errors are `{"error": {"code", "message", "hint", "retryable"}}`; the codes are in `src/services/errors.ts`. Orders move PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. `SIM_SPEED` (default 12) sets how fast: a typical order arrives in 3 to 4 real minutes.
 
 ## Deploy
 
-The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000) on
-`0.0.0.0`, and `npm run start:prod` runs migrations and then the server. The current host is
-Azure App Service (Linux, B1, Always On); full steps are in `docs/deploy-azure.md`.
+The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000), and `npm run start:prod` runs the migrations and then the server. The live app runs on Azure App Service (Linux, B1, Always On) with Neon Postgres. The full steps are in [docs/deploy-azure.md](docs/deploy-azure.md).
 
-1. Set a cost alert first (Azure portal → Cost Management → Budgets). B1 bills while the
-   plan exists.
-2. `az login`, then `az account set --subscription <id>`.
-3. Set `DATABASE_URL` in the PowerShell session, masked, so it stays off screen and out of
-   history. Use a connection string with `sslmode=verify-full`.
+- **First deploy:** `.\scripts\deploy-azure.ps1 -ResourceGroup <rg> -AppName <app> -Region <region>` creates the app, sets `NODE_ENV=production`, `TRUST_PROXY=1`, the port and the `/health` check, deploys and runs the smoke test. `DATABASE_URL` (with `sslmode=verify-full`) and `GEMINI_API_KEY` go in the app settings, never in the repo.
+- **Later deploys:** `scripts/package-app.ps1` builds `.deploy/app.zip`, then `az webapp deploy --resource-group <rg> --name <app> --src-path .deploy/app.zip --type zip`.
+- **Checks:** `npm run smoke -- <url>` and `npm run mcp:smoke -- <url>`.
+- **Tear down:** `.\scripts\destroy-azure.ps1 -ResourceGroup <rg>`.
 
-   ```powershell
-   $s = Read-Host 'DATABASE_URL' -AsSecureString
-   $env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $s).Password
-   Remove-Variable s
-   ```
+## Known gaps
 
-4. Seed once: `npm run db:migrate` then `npm run db:seed` (the session variable beats
-   `.env`, so these hit that database; don't run `npm test` in this session).
-5. Deploy: `.\scripts\deploy-azure.ps1 -ResourceGroup <rg> -AppName <app> -Region <region>`.
-   The script sets `NODE_ENV=production`, `TRUST_PROXY=1`, `PORT`/`WEBSITES_PORT=8080` and
-   the health-check path `/health`, deploys, and runs the smoke test.
-6. Smoke test any time: `npm run smoke -- https://<app>.azurewebsites.net`.
-7. After the evaluation: `.\scripts\destroy-azure.ps1 -ResourceGroup <rg>`.
+- **Address.** The profile has no street address. Its city is the delivery address, and ETAs are computed from the city's median point. The brief asks for an address in the profile (M1).
+- **Not built:** preference memory from past orders (G2), and order tracking pushed into the chat (G3). Tracking works when the user asks.
+- **Hinglish** is understood for limits, picks, confirmations and cart requests, and Genie replies in the user's language. No eval intent is in Hinglish.
+- **One process.** Genie's per-user turn lock and the rate limiters live in memory, so the app runs as one always-on instance.
 
 ## Decisions
 
-Short list so it can move into ARCHITECTURE.md later.
-
-- **Layout:** one package with `src/` at the root. `web/` and `evals/` will be sibling folders
-  in the same package, and one deploy serves everything (API, `/mcp`, web app).
-- **Ids and money:** dataset ids (R001, D0003) are kept as primary keys; money is integer paise
-  in the database.
-- **Restaurant descriptions:** allowlisted. Only the exact template
-  `<Cuisine> favourites in <City>, cooked fresh.` is kept; anything else is rebuilt from the
-  row and flagged `injection_suspected`. The original is kept only in `description_original`,
-  which no API returns.
-- **Tokens:** `twg_` + 32 random bytes; only the SHA-256 hash is stored. 24 h expiry and
-  `revoked_at` are checked on every lookup. The user id comes only from the token.
-- **Eval tokens:** `POST /api/eval/token` is public by contract, creates a fresh `is_eval` user
-  per call, and is rate limited per IP (600/min, in memory).
-- **Client IP:** `TRUST_PROXY` is the number of proxy hops to trust. 0 (local) ignores
-  `X-Forwarded-For`; set 1 behind a single host proxy (Azure App Service), or every client
-  shares the proxy's IP and rate-limit bucket. A port in the forwarded address
-  (`ip:port`, which App Service is reported to send) is dropped before keying the rate limit.
-- **Profile:** one shared Zod schema for every endpoint.
-  - Diet: exactly `veg|jain|eggetarian|nonveg`.
-  - City: the 6 dataset cities plus aliases; an unknown city is kept and reported
-    `city_served: false`, so search can answer `CITY_NOT_SERVED` later.
-  - Allergens: combined entries are split first (`/ \ , ; & + |`, "and", "or"), so
-    "dairy/lactose" is two items. Each is mapped to the dataset vocabulary through one alias
-    table (`ALLERGEN_ALIASES` in `src/profile.ts`: lactose and milk → dairy, wheat → gluten,
-    cashew → tree_nut, ...), which the policy's dish-name check also uses. Unknown values are
-    kept as sanitised `[a-z0-9_]` tokens (at most 40 characters, at most 20 after splitting).
-  - Budget: rupees in, paise stored; missing means null, with an effective ₹500
-    (a warning only).
-- **Database connections:** pool of 5, idle connections closed after 30 s (before a
-  serverless database drops them), 10 s connect timeout (wake-up from scale-to-zero), TCP
-  keepalive. Pool errors log the error code only. Transient connection failures are retried
-  (2 retries, 300/600 ms) only where that is safe: reads, and acquiring a connection, where
-  nothing has been sent yet. A write or a started transaction is never re-run.
-- **Passwords:** bcryptjs, cost 10, 8 to 72 bytes. Login returns one generic error whether or
-  not the email exists, and a duplicate email at sign-up is a 409.
+The main ones, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md). A few more:
+- **Ids and money:** the dataset ids (R001, D0003) are the primary keys, and money is integer paise.
+- **Tokens:** `twg_` plus 32 random bytes. Only the SHA-256 hash is stored, and a 24-hour expiry and `revoked_at` are checked on every lookup.
+- **Eval tokens:** `POST /api/eval/token` is public by contract. It creates a fresh eval user per call and is rate limited per IP.
+- **Passwords:** bcrypt, cost 10, 8 to 72 bytes. Login gives one generic error whether or not the email exists.
+- **Profile:** one Zod schema for every endpoint. Allergens go through one alias table (milk → dairy, cashew → tree_nut), and unknown ones are kept as sanitised tokens. A missing budget means an effective ₹500.
+- **The profile budget warns; chat limits block.** The dataset's budget is a default, and a user may ask for more, so going over it is a warning on the preview. A limit the user states in chat ("under 300") is enforced.
+- **Client IP:** `TRUST_PROXY` is the number of proxy hops to trust, so per-IP rate limits work behind Azure's proxy.
