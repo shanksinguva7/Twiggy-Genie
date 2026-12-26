@@ -1,0 +1,47 @@
+{
+  "id": 18,
+  "text": "make it two",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Chennai"
+  },
+  "expect": {
+    "asks_clarifying_question": true
+  },
+  "kind": "clarify",
+  "success": false,
+  "reason": "did not ask a question",
+  "violations": [],
+  "feasible_dishes": 282,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "make it two",
+      "status": 200,
+      "wall_ms": 7442,
+      "throttle_ms": 4564,
+      "ms": 2878,
+      "text": "Your cart is currently empty. Please choose a dish first so I can add two portions for you.",
+      "state": "BROWSING",
+      "model_tools": [
+        "view_cart"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7391,
+        "output_tokens": 30
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:37:17.467Z"
+}

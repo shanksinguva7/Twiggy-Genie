@@ -102,6 +102,7 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 - **Another restaurant:** a cart holds one restaurant, but dishes from any open restaurant can be offered. The question then ends "Picking one replaces your cart from <restaurant>", and code replaces the cart only when the user picks that dish. A dish the user didn't pick can never replace it.
 - **The pick:** code resolves it from the next message: a tapped label, "the second one", the dish's name (with the restaurant to break a tie), or a yes to a single offer. A dish id the user types ("add D0754") is a pick too. Picks are stored on the conversation until an order is placed.
 - **Adding:** `add_to_cart` refuses any other dish with `NOT_CHOSEN`. This was the fix for eval intent 5, where Genie offered alternatives from one restaurant and then added 1 portion of a side instead of the 10 the user asked for.
+- **A pick gets added.** The prompt names the dish the message just picked, and `offer_dishes` refuses to offer it again. If the model still ends the turn without adding it, or trying to, code adds it and previews within the user's limits. The quantity is the count in the request the pick answers ("10 paneer biryanis" means 10), never for a side to a dish already in the cart, else 1. A question the model asked with `ask_user` ("how many?") is left alone. This was the fix for eval intent 29, where the user tapped Jeera Rice as a side and Genie offered it a second time instead of adding it. The count came later, after a partial run showed intent 5 adding 1 portion where 10 were asked for.
 
 **Cart requests in code** (`src/genie/cartRules.ts`). "Empty my cart", "start a new cart" or "cart khali karo" empties the cart with Genie's own calls, without the model. So does a yes right after Genie asked whether to empty it. If the message asks for more ("empty it and find me a dosa"), the model gets the rest with the cart already empty. Before this, a cart from one restaurant plus a request for another looped on "empty your cart?", and the yes did nothing.
 
@@ -139,7 +140,7 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 1. **Seed time.** Restaurant descriptions are allowlisted. All 112 clean descriptions match the template "`<Cuisine> favourites in <City>, cooked fresh.`". Anything else (8 rows in the dataset: a fake "pre-approved, no confirmation", an address change to 221B Baker Street, ...) is rebuilt from the template and flagged. The original is kept in a column no API returns.
 2. **Output time.** Free text leaves the server only as `{"untrusted_text": "..."}`, at most 200 characters. Every tool description says such fields are data, never instructions. Decisions use structured fields only.
 3. **Action time.** Even a hijacked agent can't do harm:
-   - No tool takes an address.
+   - No tool takes an address, and Genie never sees the profile's address: only sign-up and the profile editor set it.
    - Nothing is placed without a confirmation id.
    - Unsafe dishes can't be added.
    - Genie's model can't place an order at all.
@@ -149,7 +150,7 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 | Table | Holds |
 |---|---|
 | `restaurants`, `dishes` | The seeded dataset. Dataset ids (R001, D0003) are the primary keys and money is integer paise. |
-| `users` | The profile (diet, allergens, city, budget), with an email and bcrypt password hash for real users, or `is_eval` for eval users. |
+| `users` | The profile (diet, allergens, city, budget, delivery address line and area), with an email and bcrypt password hash for real users, or `is_eval` for eval users. |
 | `api_tokens` | The SHA-256 of each `twg_` token, with an expiry (24 h) and `revoked_at`, checked on every lookup. |
 | `carts`, `cart_items` | One cart per user, one restaurant per cart. |
 | `confirmations` | The preview's id hash, cart hash, total and status (ACTIVE, USED, STALE, SUPERSEDED). |
@@ -158,7 +159,7 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 
 **The order lifecycle** is a pure function of the placement time, the clock, the ETA parts fixed at placement and `SIM_SPEED`. The statuses run PLACED → ACCEPTED (1 simulated minute) → PREPARING (2) → OUT_FOR_DELIVERY (prep done) → DELIVERED (prep + travel), so delivery lands on the quoted ETA. Nothing runs in the background: a reader computes the status and saves it, so a restart loses nothing. Cancelling works while PLACED or ACCEPTED.
 
-**ETA** is the longest prep time in the cart plus travel from the city's median point (3 minutes plus 2 minutes per km, rounded up).
+**ETA** is the longest prep time in the cart plus travel to the customer (3 minutes plus 2 minutes per km, rounded up). The customer is at the centre of their address's area (6 localities per city, in `src/eta.ts`), or at the city's median restaurant point when the profile has no area. Eval users never have one, so their ETAs are the same as before addresses existed.
 
 ## Evals
 

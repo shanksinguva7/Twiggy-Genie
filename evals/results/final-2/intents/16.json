@@ -1,0 +1,142 @@
+{
+  "id": 16,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 127,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "3b27a40a-93e2-475e-9037-3fa142541d23",
+      "restaurant_id": "R046",
+      "total_rupees": 270,
+      "lines": [
+        {
+          "dish_id": "D1133",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 7729,
+      "throttle_ms": 5128,
+      "ms": 2601,
+      "text": "Here are some Jain and gluten-free options for you. Would you like to pick one?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11545,
+        "output_tokens": 87
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten-free options for you. Would you like to pick one?",
+        "options": [
+          "Millet Khichdi (Special) · Royal Kitchen 46 · Rs 270 · rated 3.7 · 23 min",
+          "Sprouts Chaat (Special) · Biryani Hub 70 · Rs 270 · rated 4.7 · 37 min",
+          "Idli Sambar (Large) · Dosa Darbar 58 · Rs 272 · rated 4.7 · 44 min",
+          "Millet Khichdi · Spice House 94 · Rs 322 · rated 4 · 31 min"
+        ]
+      }
+    },
+    {
+      "user": "Millet Khichdi (Special) · Royal Kitchen 46 · Rs 270 · rated 3.7 · 23 min",
+      "status": 200,
+      "wall_ms": 38732,
+      "throttle_ms": 35326,
+      "ms": 3406,
+      "text": "I have added 1 portion of Millet Khichdi (Special) from Royal Kitchen 46, bringing your total to Rs 270 with an ETA of 23 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16302,
+        "output_tokens": 85
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 270,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1133"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 63,
+      "throttle_ms": 0,
+      "ms": 63,
+      "text": "Order placed with Royal Kitchen 46: Rs 270, arriving in about 23 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "3b27a40a-93e2-475e-9037-3fa142541d23",
+        "total_rupees": 270
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 6048,
+      "throttle_ms": 4592,
+      "ms": 1456,
+      "text": "Your order is placed and will arrive in about 23 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10359,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:37:02.062Z"
+}

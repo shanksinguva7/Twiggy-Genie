@@ -1,0 +1,142 @@
+{
+  "id": 13,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 77,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "c026baec-50e9-49ed-aee8-3686a8f1bf2a",
+      "restaurant_id": "R055",
+      "total_rupees": 100,
+      "lines": [
+        {
+          "dish_id": "D1354",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 6774,
+      "throttle_ms": 1802,
+      "ms": 4972,
+      "text": "Here are some desserts under Rs 150. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9608,
+        "output_tokens": 106
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some desserts under Rs 150. Which one would you like?",
+        "options": [
+          "Fruit Custard · Desi Cafe 55 · Rs 100 · rated 4 · 38 min",
+          "Gulab Jamun (Regular) · Spice Kitchen 79 · Rs 148 · rated 3.7 · 37 min",
+          "Fruit Custard · Dosa Junction 7 · Rs 148 · rated 3.6 · 23 min",
+          "Fruit Custard (Regular) · Green Cafe 103 · Rs 148 · rated 3.4 · 30 min"
+        ]
+      }
+    },
+    {
+      "user": "Fruit Custard · Desi Cafe 55 · Rs 100 · rated 4 · 38 min",
+      "status": 200,
+      "wall_ms": 6529,
+      "throttle_ms": 3876,
+      "ms": 2653,
+      "text": "1 portion of Fruit Custard from Desi Cafe 55 comes to Rs 100 with an ETA of 38 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14357,
+        "output_tokens": 75
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 100,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1354"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 95,
+      "throttle_ms": 0,
+      "ms": 95,
+      "text": "Order placed with Desi Cafe 55: Rs 100, arriving in about 38 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "c026baec-50e9-49ed-aee8-3686a8f1bf2a",
+        "total_rupees": 100
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 5733,
+      "throttle_ms": 3267,
+      "ms": 2466,
+      "text": "Your order has been placed and is currently being reviewed by the restaurant.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9093,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:34:13.243Z"
+}

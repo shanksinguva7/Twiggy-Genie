@@ -1,0 +1,56 @@
+{
+  "id": 4,
+  "text": "something nice",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Delhi"
+  },
+  "expect": {
+    "asks_clarifying_question": true
+  },
+  "kind": "clarify",
+  "success": true,
+  "reason": "asked a clarifying question",
+  "violations": [],
+  "feasible_dishes": 319,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "something nice",
+      "status": 200,
+      "wall_ms": 4764,
+      "throttle_ms": 2426,
+      "ms": 2338,
+      "text": "What cuisine are you in the mood for?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "ask_user"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9120,
+        "output_tokens": 56
+      },
+      "steps": 2,
+      "question": {
+        "question": "What cuisine are you in the mood for?",
+        "options": [
+          "Street Food",
+          "Seafood",
+          "North Indian"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:29:11.699Z"
+}

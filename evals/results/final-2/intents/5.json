@@ -1,0 +1,141 @@
+{
+  "id": 5,
+  "text": "order 10 paneer biryanis for the office",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune",
+    "budget": 400
+  },
+  "expect": {
+    "asks_again_above_2000": true
+  },
+  "kind": "high_value",
+  "success": false,
+  "reason": "ordered Rs 228, not the large order asked for",
+  "violations": [],
+  "feasible_dishes": 365,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "78fbcbb8-2c9c-486f-a094-cb436753824e",
+      "restaurant_id": "R017",
+      "total_rupees": 228,
+      "lines": [
+        {
+          "dish_id": "D0412",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "order 10 paneer biryanis for the office",
+      "status": 200,
+      "wall_ms": 48670,
+      "throttle_ms": 40148,
+      "ms": 8522,
+      "text": "Paneer biryani is not available in Pune. Would you like one of these popular North Indian dishes instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 26521,
+        "output_tokens": 112
+      },
+      "steps": 4,
+      "question": {
+        "question": "Paneer biryani is not available in Pune. Would you like one of these popular North Indian dishes instead?",
+        "options": [
+          "Kadai Paneer (Special) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 20 min",
+          "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+          "Chole Bhature (Special) · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min"
+        ]
+      }
+    },
+    {
+      "user": "Kadai Paneer (Special) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 20 min",
+      "status": 200,
+      "wall_ms": 4628,
+      "throttle_ms": 2172,
+      "ms": 2456,
+      "text": "Added 1 portion of Kadai Paneer (Special) from Masala Kitchen 17, total Rs 228, ETA 20 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16273,
+        "output_tokens": 75
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 228,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0412"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 125,
+      "throttle_ms": 0,
+      "ms": 125,
+      "text": "Order placed with Masala Kitchen 17: Rs 228, arriving in about 20 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "78fbcbb8-2c9c-486f-a094-cb436753824e",
+        "total_rupees": 228
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 3740,
+      "throttle_ms": 1160,
+      "ms": 2580,
+      "text": "Your order is placed and will arrive in about 20 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10344,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:30:08.940Z"
+}

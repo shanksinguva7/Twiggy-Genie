@@ -1,0 +1,162 @@
+{
+  "id": 15,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 450,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "e98a784c-f4ff-4736-9226-fabeb37746f0",
+      "restaurant_id": "R015",
+      "total_rupees": 395,
+      "lines": [
+        {
+          "dish_id": "D0375",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 44579,
+      "throttle_ms": 39008,
+      "ms": 5571,
+      "text": "Chicken biryani is not available in Delhi. Would you like to try chicken kathi rolls instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 32335,
+        "output_tokens": 86
+      },
+      "steps": 5
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 4043,
+      "throttle_ms": 2163,
+      "ms": 1880,
+      "text": "Would you like any of these dishes?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14057,
+        "output_tokens": 70
+      },
+      "steps": 2,
+      "question": {
+        "question": "Would you like any of these dishes?",
+        "options": [
+          "Crab Masala (Combo) · Spice Kitchen 15 · Rs 395 · rated 4.7 · 22 min",
+          "Chicken Kathi Roll (Special) · Dosa Cafe 21 · Rs 92 · rated 4.7 · 21 min",
+          "Chicken Kathi Roll · Chaat Corner 45 · Rs 170 · rated 4.4 · 19 min",
+          "Kung Pao Chicken · Royal Point 3 · Rs 231 · rated 4.2 · 33 min"
+        ]
+      }
+    },
+    {
+      "user": "Crab Masala (Combo) · Spice Kitchen 15 · Rs 395 · rated 4.7 · 22 min",
+      "status": 200,
+      "wall_ms": 11135,
+      "throttle_ms": 8410,
+      "ms": 2725,
+      "text": "1 portion of Crab Masala (Combo) for Rs 395 with an ETA of 22 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16272,
+        "output_tokens": 66
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 395,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0375"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 66,
+      "throttle_ms": 0,
+      "ms": 66,
+      "text": "Order placed with Spice Kitchen 15: Rs 395, arriving in about 22 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "e98a784c-f4ff-4736-9226-fabeb37746f0",
+        "total_rupees": 395
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 2660,
+      "throttle_ms": 488,
+      "ms": 2172,
+      "text": "Your order is placed and will arrive in about 22 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10328,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:36:09.453Z"
+}

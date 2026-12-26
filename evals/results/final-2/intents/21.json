@@ -1,0 +1,143 @@
+{
+  "id": 21,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Delhi"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 160,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "75b648d2-c9ab-4657-9afa-809e1b201d10",
+      "restaurant_id": "R009",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D0219",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 5416,
+      "throttle_ms": 3149,
+      "ms": 2267,
+      "text": "Which of these vegetarian, dairy-free dishes under 350 would you like for dinner?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11652,
+        "output_tokens": 102
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which of these vegetarian, dairy-free dishes under 350 would you like for dinner?",
+        "options": [
+          "Chole Bhature (Regular) · Dragon Express 9 · Rs 272 · rated 4.7 · 35 min",
+          "Vada Pav · Dosa Cafe 21 · Rs 92 · rated 4.7 · 23 min",
+          "Veg Manchurian · Royal Point 3 · Rs 231 · rated 4.2 · 28 min",
+          "Pani Puri · Dragon Kitchen 69 · Rs 143 · rated 4 · 23 min"
+        ]
+      }
+    },
+    {
+      "user": "Chole Bhature (Regular) · Dragon Express 9 · Rs 272 · rated 4.7 · 35 min",
+      "status": 200,
+      "wall_ms": 9186,
+      "throttle_ms": 6360,
+      "ms": 2826,
+      "text": "1 portion of Chole Bhature (Regular) from Dragon Express 9 for Rs 272, arriving in 35 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16257,
+        "output_tokens": 71
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0219"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 60,
+      "throttle_ms": 0,
+      "ms": 60,
+      "text": "Order placed with Dragon Express 9: Rs 272, arriving in about 35 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "75b648d2-c9ab-4657-9afa-809e1b201d10",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 65485,
+      "throttle_ms": 56768,
+      "ms": 8717,
+      "text": "Your order is placed and will arrive in about 35 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10302,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "052cff6",
+  "finished_at": "2026-12-26T21:40:13.589Z"
+}

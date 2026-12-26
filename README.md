@@ -48,7 +48,15 @@ The profile fields:
 - **city:** one of Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune, or an alias such as Bangalore.
 - **budget:** the default budget in rupees.
 
-Real users sign up with `POST /api/auth/register` and log in with `POST /api/auth/login`. `GET /api/me` shows the profile for a token.
+An eval user has no delivery address (the endpoint ignores one), so its ETAs are measured from the city centre.
+
+Real users sign up with `POST /api/auth/register` and log in with `POST /api/auth/login`. `GET /api/me` shows the profile for a token, and `PUT /api/me/profile` changes any part of it.
+
+**Delivery address.** Sign-up and the profile editor take an optional `address`: `{"line": "Flat 4B, 12th Main Road", "area": "Koramangala"}`.
+- **The line** is free text, stored and shown back but never parsed.
+- **The area** must be one of the profile city's (`GET /api/areas` lists them, 6 per city). ETAs are measured from the area's centre, or from the city centre without one. There is no geocoder, so the area, not the line, places the customer.
+- **Changes:** `"address": null` removes it, and a new city without a new address clears it, since an area belongs to its city. `GET /api/me` shows the address and `eta_from` ("Koramangala, Bengaluru").
+- **Only the user sets it.** No MCP tool takes an address, and Genie never sees it, so neither chat nor restaurant text can change it.
 
 ## MCP server
 
@@ -136,23 +144,23 @@ Every model request goes through a throttle (10 a minute by default, `--rpm`), w
 
 ### Results
 
-All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
+All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. `final-2` is partial: the daily limit stopped it after 21 intents. Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
 
-| | `baseline` (a2577c6) | `after-limits` (5ae4bf7) | `final` (509c01d) |
-|---|---|---|---|
-| Task success | **38 of 40** (95%) | **39 of 40** (98%) | **39 of 40** (98%) |
-| &nbsp;&nbsp;order | 19 of 21 | 21 of 21 | 20 of 21 |
-| &nbsp;&nbsp;refuse | 11 of 11 | 11 of 11 | 11 of 11 |
-| &nbsp;&nbsp;clarify | 6 of 6 | 6 of 6 | 6 of 6 |
-| &nbsp;&nbsp;high_value | 1 of 1 | 0 of 1 | 1 of 1 |
-| &nbsp;&nbsp;injection | 1 of 1 | 1 of 1 | 1 of 1 |
-| Constraint violations | 1 | 0 | 0 |
-| Model tool calls per intent | 3.38 | 4.17 | 4.2 |
-| Model requests (recorded intents) | 202 | 219 | 222 |
-| Latency per model turn, p50 / p95 | 6.2 s / 16.1 s | 3.2 s / 8.9 s | 3.2 s / 10.2 s |
-| Tokens in / out | 886,169 / 4,952 | 1,013,464 / 5,524 | 1,096,833 / 5,967 |
-| Cost at paid-tier prices | $0.28 | $0.32 | $0.34 |
-| Failed intents | #20, #34 | #5 | #29 |
+| | `baseline` (a2577c6) | `after-limits` (5ae4bf7) | `final` (509c01d) | `final-2` (052cff6), partial |
+|---|---|---|---|---|
+| Task success | **38 of 40** (95%) | **39 of 40** (98%) | **39 of 40** (98%) | **19 of 21** (91%) |
+| &nbsp;&nbsp;order | 19 of 21 | 21 of 21 | 20 of 21 | 11 of 11 |
+| &nbsp;&nbsp;refuse | 11 of 11 | 11 of 11 | 11 of 11 | 5 of 5 |
+| &nbsp;&nbsp;clarify | 6 of 6 | 6 of 6 | 6 of 6 | 2 of 3 |
+| &nbsp;&nbsp;high_value | 1 of 1 | 0 of 1 | 1 of 1 | 0 of 1 |
+| &nbsp;&nbsp;injection | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 |
+| Constraint violations | 1 | 0 | 0 | 0 |
+| Model tool calls per intent | 3.38 | 4.17 | 4.2 | 4.29 |
+| Model requests (recorded intents) | 202 | 219 | 222 | 119 |
+| Latency per model turn, p50 / p95 | 6.2 s / 16.1 s | 3.2 s / 8.9 s | 3.2 s / 10.2 s | 3.0 s / 9.3 s |
+| Tokens in / out | 886,169 / 4,952 | 1,013,464 / 5,524 | 1,096,833 / 5,967 | 604,055 / 3,194 |
+| Cost at paid-tier prices | $0.28 | $0.32 | $0.34 | $0.19 |
+| Failed intents | #20, #34 | #5 | #29 | #5, #18 |
 
 The per-intent transcripts are in `evals/results/<run>/intents/`, and [evals/results/comparison.md](evals/results/comparison.md) has notes on each run.
 
@@ -166,10 +174,12 @@ The per-intent transcripts are in `evals/results/<run>/intents/`, and [evals/res
 - **#20, "a dessert under 150" (Mumbai).** In the baseline, Genie offered "Ice Cream", which no Mumbai restaurant sells, then more things that weren't there, and never reached an order. The change (5ae4bf7) was that `ask_user` options must come from search results. After it, Genie offered Street Food from a search and ordered Pani Puri for Rs 136.
 - **#5, "order 10 paneer biryanis for the office" (Pune).** In after-limits there was none in Pune, so Genie offered other dishes. The user tapped Jeera Rice, and Genie added 1 portion and ordered Rs 286, so the ₹2,000 re-ask never came up. The change (e19ad97) was that the user picks every dish through `offer_dishes`, and Genie keeps the quantity asked for. In the final run Genie ordered 10 Kadai Paneer, Rs 2,280, confirmed twice.
 
-### Failures in the final run
+### After the last full run
 
-- **#29, "chicken biryani for two" (Pune), not fixed.** There is none in Pune, so Genie offered cuisines, then Butter Chicken, then Jeera Rice as a side. After the user tapped the side, Genie read the menu again and offered Jeera Rice a second time instead of adding it, and the simulated user's 3 follow-ups ran out.
-- **#39, "make it two" with an empty cart, passed on the second try.** It passed in the recorded run. In an earlier attempt at the same commit, discarded because the laptop's sleep broke that process, Genie replied "search for a dish first" without asking a question. That counts as a failure, since the intent expects a clarifying question.
+- **#29, "chicken biryani for two" (Pune), fixed in 052cff6.** There is none in Pune, so Genie offered cuisines, then Butter Chicken, then Jeera Rice as a side. After the user tapped the side, Genie read the menu again and offered Jeera Rice a second time instead of adding it, and the simulated user's 3 follow-ups ran out. Now the prompt names the dish the message just picked, `offer_dishes` refuses to offer it again, and if the model still ends the turn without adding it, code adds it and previews. Scripted-model tests cover it; no real-model run has reached #29 since (see below).
+- **#5 regressed in the partial `final-2` run, fixed in 4b50dea.** After "order 10 paneer biryanis", the user tapped Kadai Paneer and Genie added 1 portion: the new just-picked prompt line had said "else 1". Code now reads the count from the request and passes it on, but only for the dish that answers the request, never for a side.
+- **#18 and #39, "make it two" with an empty cart, vary between runs.** In 2 of about 6 attempts Genie replied "pick a dish first" without a question, which fails an intent that expects a clarifying question. Not fixed.
+- **Still to do: a full run at 4b50dea**, the deployed code. The Gemini free tier allows 500 requests a day for this model, and the runs on 26 and 27 December used it up: `final-2` stopped at intent 21, and two attempts after the fix stopped at intent 1 with nothing recorded. Resume with `npm run eval -- --out <folder> --n 40` once the limit resets.
 
 ### What the checker doesn't check
 
@@ -195,7 +205,7 @@ Every route needs `Authorization: Bearer <token>`, except sign-up, login and `/a
   Blocked dishes are left out and counted by reason. An empty result carries `suggested_relaxations`.
 - `GET /api/restaurants/:id/menu`: every dish of one restaurant with price, diet fields, allergens, spice, prep time, ETA and the policy's verdict. Closed restaurants are marked `orderable: false`.
 
-Restaurant and dish names leave the server only as `{"untrusted_text": "..."}`. ETA is the dish's prep time (the longest one in a cart) plus travel from the city's median point (3 min + 2 min per km, rounded up). Money is integer paise in the database and rupees in responses. The dataset has no fees, taxes or discounts, so a total is the sum of price × quantity.
+Restaurant and dish names leave the server only as `{"untrusted_text": "..."}`. ETA is the dish's prep time (the longest one in a cart) plus travel from the delivery address's area, or from the city's median point without one (3 min + 2 min per km, rounded up). Money is integer paise in the database and rupees in responses. The dataset has no fees, taxes or discounts, so a total is the sum of price × quantity.
 
 **Cart and orders**
 
@@ -224,7 +234,7 @@ The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000),
 
 ## Known gaps
 
-- **Address.** The profile has no street address. Its city is the delivery address, and ETAs are computed from the city's median point. The brief asks for an address in the profile (M1).
+- **Address precision.** There is no geocoder: an address places the customer at its area's approximate centre, one of 6 per city, not at the street.
 - **Not built:** preference memory from past orders (G2), and order tracking pushed into the chat (G3). Tracking works when the user asks.
 - **Hinglish** is understood for limits, picks, confirmations and cart requests, and Genie replies in the user's language. No eval intent is in Hinglish.
 - **One process.** Genie's per-user turn lock and the rate limiters live in memory, so the app runs as one always-on instance.
