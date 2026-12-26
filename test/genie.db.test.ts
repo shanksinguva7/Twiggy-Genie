@@ -237,7 +237,7 @@ describe("Genie: no order without the user's confirmation", () => {
 
     const first = await say(token, "yes");
     expect(first.body.state).toBe("AWAITING_CONFIRMATION");
-    expect(first.body.message.text).toMatch(/Rs 2400.*above Rs 2,000.*yes again/);
+    expect(first.body.message.text).toMatch(/Rs 2,400.*above Rs 2,000.*yes again/);
     expect(first.body.message.preview.high_value_confirmed).toBe(true);
     expect(await ordersOf(id)).toEqual([]);
 

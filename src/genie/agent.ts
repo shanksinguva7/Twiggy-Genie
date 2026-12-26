@@ -80,6 +80,8 @@ type Conversation = typeof genieConversations.$inferSelect;
 
 const txt = (v: unknown): string => (v && typeof v === "object" && "untrusted_text" in v ? String((v as { untrusted_text: unknown }).untrusted_text) : String(v ?? ""));
 const short = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+// Rupees with Indian digit grouping, as in "Rs 2,288" or "Rs 1,00,000".
+const rs = (n: number) => n.toLocaleString("en-IN");
 
 // Keys the model never needs: they cost tokens (paise duplicates, timelines) or carry
 // restaurant prose (descriptions) it has no use for.
@@ -201,7 +203,7 @@ export function createGenie(deps: GenieDeps) {
 
     if (preview.required_acknowledgements.includes("HIGH_VALUE") && !preview.high_value_confirmed) {
       const card = { ...preview, high_value_confirmed: true };
-      const text = `Just to be sure: the total is Rs ${preview.total_rupees}, which is above Rs 2,000. Say yes again (or press Confirm) to place the order.`;
+      const text = `Just to be sure: the total is Rs ${rs(preview.total_rupees)}, which is above Rs 2,000. Say yes again (or press Confirm) to place the order.`;
       await saveConversation(user.id, { pendingPreview: card, history: trim(history.concat({ role: "assistant", content: text })) });
       const message = await saveMessage(user.id, "assistant", text, { preview: card }, at());
       return { message, state: "AWAITING_CONFIRMATION", cart: null };
@@ -216,7 +218,7 @@ export function createGenie(deps: GenieDeps) {
     let data: MessageData = { trace };
     if (placed.ok) {
       const order = orderCard(placed.data);
-      text = `Order placed with ${order.restaurant}: Rs ${order.total_rupees}, arriving in about ${order.eta_minutes} minutes. Ask me "where is my order?" any time to track it.`;
+      text = `Order placed with ${order.restaurant}: Rs ${rs(order.total_rupees)}, arriving in about ${order.eta_minutes} minutes. Ask me "where is my order?" any time to track it.`;
       data = { trace, order };
     } else {
       const e = placed.error;
