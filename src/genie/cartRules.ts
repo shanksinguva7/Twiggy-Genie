@@ -63,20 +63,34 @@ const NOT_A_COUNT_BEFORE = new Set(["under", "below", "less", "budget", "upto", 
 const EDIT_TO_COUNT =
   /\b(?:make|set|change|increase|bump|update|add|order|want|need)\s+(?:(?:it|that|them|this|those|these|mine|the\s+(?!limit|budget|total|max|price)\w+)\s+)?(?:up\s+)?(?:to\s+)?(\d{1,3})\s*(?:please|pls)?[.!]*\s*$/i;
 
-// The largest count of one dish above the limit that the message asks for ("15 paneer
-// tikka", "15 x dosa", "15 plates of biryani", "make it 15"), or null when there is none.
-export function tooManyOfOne(text: string): number | null {
+const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+// Every count of a dish the message asks for: "10 paneer biryanis", "15 x dosa", "two
+// dosas", "15 plates of biryani", "make it 15". Money, times and party sizes aren't counts.
+function dishCounts(text: string): number[] {
+  const counts: number[] = [];
   const edit = EDIT_TO_COUNT.exec(text);
-  let most: number | null = edit && Number(edit[1]) > MAX_PER_DISH ? Number(edit[1]) : null;
-  for (const m of text.matchAll(/(?<![\w₹.,])(\d{1,3})\s*(?:x\s*)?([a-z]+)/gi)) {
-    const n = Number(m[1]);
-    if (n <= MAX_PER_DISH) continue;
+  if (edit) counts.push(Number(edit[1]));
+  for (const m of text.matchAll(/(?<![\w₹.,])(\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)\s*(?:x\s*)?([a-z]+)/gi)) {
     if (NOT_A_COUNT_AFTER.has(m[2]!.toLowerCase())) continue;
     const before = /(\S+)\s*$/.exec(text.slice(0, m.index))?.[1]?.toLowerCase();
     if (before && NOT_A_COUNT_BEFORE.has(before)) continue;
-    most = Math.max(most ?? 0, n);
+    counts.push(NUMBER_WORDS[m[1]!.toLowerCase()] ?? Number(m[1]));
   }
-  return most;
+  return counts.filter((n) => n > 0);
+}
+
+// The largest count of one dish above the limit that the message asks for, or null.
+export function tooManyOfOne(text: string): number | null {
+  const over = dishCounts(text).filter((n) => n > MAX_PER_DISH);
+  return over.length ? Math.max(...over) : null;
+}
+
+// How many of a dish the message asks for when it's more than one ("order 10 paneer
+// biryanis" → 10, "two dosas" → 2), capped at the limit; null when it names no count.
+export function portionsAsked(text: string): number | null {
+  const counts = dishCounts(text).filter((n) => n > 1);
+  return counts.length ? Math.min(Math.max(...counts), MAX_PER_DISH) : null;
 }
 
 // The sentence a reply must carry when the user asked for more than the limit.

@@ -12,6 +12,8 @@ export type PromptContext = {
   picked: string[];
   // The offered dish the user's latest message picked, if any.
   justPicked?: string | null;
+  // The count the user asked for, when the pick answers that request (not for a side).
+  justPickedPortions?: number | null;
 };
 
 const RULES = `You are Genie, the ordering assistant of Twiggy, a food delivery app in India. You find food and build the user's cart with the tools.
@@ -49,7 +51,11 @@ export function systemPrompt(ctx: PromptContext): string {
     `Dishes last offered with offer_dishes: ${JSON.stringify(ctx.offered)}`,
     `Dishes the user picked (only these, and dishes already in the cart, can be added): ${JSON.stringify(ctx.picked)}`,
     ...(ctx.justPicked
-      ? [`The user just picked ${JSON.stringify(ctx.justPicked)}. Add it now with add_to_cart (the quantity they asked for, else 1), then call preview_order. Don't offer it again.`]
+      ? [
+          ctx.justPickedPortions
+            ? `The user just picked ${JSON.stringify(ctx.justPicked)} and asked for ${ctx.justPickedPortions} earlier in this conversation. Add ${ctx.justPickedPortions} of it now with add_to_cart, then call preview_order. Don't offer it again.`
+            : `The user just picked ${JSON.stringify(ctx.justPicked)}. Add it now with add_to_cart, then call preview_order. Don't offer it again.`,
+        ]
       : []),
   ].join("\n\n");
 }

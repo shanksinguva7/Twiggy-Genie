@@ -7,7 +7,7 @@ import type { Db } from "../db/client";
 import { genieConversations, genieMessages } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { profileResponse } from "../profile";
-import { agreesToEmpty, asksToEmptyCart, MAX_PER_DISH, mentionsPerDishLimit, nothingButEmpty, perDishLimitNote, tooManyOfOne, wantsEmptyCart } from "./cartRules";
+import { agreesToEmpty, asksToEmptyCart, MAX_PER_DISH, mentionsPerDishLimit, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "./cartRules";
 import { labelFor, MAX_OFFERED, NO_CHOICES, resolveChoice, updateChoices, type Choices, type OfferedDish } from "./choices";
 import { ungrounded, vocabulary } from "./grounding";
 import { checkCart, hasLimits, narrowSearch, updateLimits, type CartFacts, type DishFacts, type Limits } from "./limits";
@@ -386,6 +386,12 @@ export function createGenie(deps: GenieDeps) {
     // Dishes in the cart may be edited ("make it two") without being picked again.
     let cart: Record<string, any> | null = before.ok ? before.data : null;
     const inCart = (id: string) => Boolean(cart?.lines?.some((l: { dish_id: string }) => l.dish_id === id));
+    // How many of the picked dish to add: the count in the request it answers ("10 paneer
+    // biryanis"), when it is that answer (an empty cart, or one it replaces), never for a
+    // side to a dish already in the cart.
+    const pickedFrom = justPicked ? (choices.offered.find((o) => o.dish_id === justPicked)?.restaurant_id ?? seen.find((d) => d.id === justPicked)?.restaurant_id) : undefined;
+    const answersRequest = justPicked !== null && (!cart?.lines?.length || (pickedFrom !== undefined && cart.restaurant?.id !== pickedFrom));
+    const pickPortions = answersRequest ? portionsInRequest(conv.history as ModelMessage[]) : null;
     const listed = await mcp.tools();
     const tools: ToolSet = {};
     for (const info of listed) {
@@ -550,22 +556,23 @@ export function createGenie(deps: GenieDeps) {
       },
     });
 
-    // Adds the picked dish (1 portion) and previews the cart; the reply, or null if it
-    // couldn't be added.
+    // Adds the picked dish (the portions asked for, else 1) and previews the cart; the
+    // reply, or null if it couldn't be added.
     async function addPick(id: string): Promise<string | null> {
       const name = choices.offered.find((o) => o.dish_id === id)?.name ?? seen.find((d) => d.id === id)?.name ?? id;
-      let added = await call("add_to_cart", { dish_id: id, quantity: 1 });
-      if (!added.ok && added.error.code === "CART_RESTAURANT_MISMATCH") added = await call("add_to_cart", { dish_id: id, quantity: 1, replace_cart: true });
+      const quantity = pickPortions ?? 1;
+      let added = await call("add_to_cart", { dish_id: id, quantity });
+      if (!added.ok && added.error.code === "CART_RESTAURANT_MISMATCH") added = await call("add_to_cart", { dish_id: id, quantity, replace_cart: true });
       if (!added.ok) return null;
       cart = added.data;
       const blocked = await limitProblems();
-      if (blocked) return `Added 1 ${name} to your cart. ${blocked.join(" ")}`;
+      if (blocked) return `Added ${quantity} ${name} to your cart. ${blocked.join(" ")}`;
       const p = await call("preview_order", {});
-      if (!p.ok) return `Added 1 ${name} to your cart.`;
+      if (!p.ok) return `Added ${quantity} ${name} to your cart.`;
       preview = p.data;
       pendingId = String(p.data.confirmation_id);
       const eta = p.data.eta?.minutes ? `, arriving in about ${p.data.eta.minutes} minutes` : "";
-      return `Added 1 ${name}. Your order from ${txt(p.data.restaurant?.name)} comes to Rs ${rs(p.data.total_rupees)}${eta}.`;
+      return `Added ${quantity} ${name}. Your order from ${txt(p.data.restaurant?.name)} comes to Rs ${rs(p.data.total_rupees)}${eta}.`;
     }
 
     // Why the cart can't be previewed under the user's limits, or null when it can.
@@ -597,6 +604,7 @@ export function createGenie(deps: GenieDeps) {
       offered: choices.offered.map(({ dish_id, label }) => ({ dish_id, label })),
       picked: choices.chosen,
       justPicked: justPicked ? (choices.offered.find((o) => o.dish_id === justPicked)?.label ?? justPicked) : null,
+      justPickedPortions: pickPortions,
     });
     const started = Date.now();
     let text = "";
@@ -640,8 +648,9 @@ ${LAST_STEP_NOTE}` } : undefined),
       steps = (await result.steps).length;
       text = (await result.text).trim();
       // The user tapped an offered dish and the model neither added it nor tried to (eval
-      // #29: it offered the same side again). Code adds 1 portion and previews, within the
-      // user's limits. A question the model asked with ask_user ("how many?") is left alone.
+      // #29: it offered the same side again). Code adds it (the portions asked for, else 1)
+      // and previews, within the user's limits. A question the model asked with ask_user
+      // ("how many?") is left alone.
       if (justPicked && !inCart(justPicked) && !addTried.has(justPicked) && askedWith !== "ask_user" && !loopStopped) {
         const added = await addPick(justPicked);
         if (added) {
@@ -814,6 +823,21 @@ function describeLimits(l: Limits): string {
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+// The count of a dish the user asked for since the last order ("order 10 paneer biryanis"),
+// from the newest message that names one; null when none does.
+function portionsInRequest(history: ModelMessage[]): number | null {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i]!;
+    if (typeof m.content !== "string") continue;
+    if (m.role === "assistant" && m.content.startsWith("Order placed")) return null;
+    if (m.role === "user") {
+      const n = portionsAsked(m.content);
+      if (n !== null) return n;
+    }
+  }
+  return null;
 }
 
 // Genie's last reply in the conversation, or "".

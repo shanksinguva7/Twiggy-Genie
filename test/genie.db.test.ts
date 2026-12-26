@@ -572,11 +572,11 @@ describe("Genie: the user picks every dish", () => {
 describe("Genie: a tapped dish gets added (eval #29)", () => {
   const offerSide = async (token: string) => {
     queue.push(
-      { tool: "add_to_cart", args: { dish_id: "DTEST04", quantity: 1 } },
+      { tool: "add_to_cart", args: { dish_id: "DTEST04", quantity: 2 } },
       { tool: "get_menu", args: { restaurant_id: "RTEST1" } },
       { tool: "offer_dishes", args: { question: "Would you like a side?", dish_ids: ["DTEST02"] } },
     );
-    const r = await say(token, "the chicken curry DTEST04");
+    const r = await say(token, "two chicken curries DTEST04");
     return r.body.message.question.options[0] as string;
   };
 
@@ -590,8 +590,10 @@ describe("Genie: a tapped dish gets added (eval #29)", () => {
     expect(toolsOf(r)).toEqual(["genie:view_cart", "model:get_menu", "model:offer_dishes!INVALID_OFFER", "genie:add_to_cart", "genie:preview_order", "genie:view_cart"]);
     expect(r.body.state).toBe("AWAITING_CONFIRMATION");
     expect(r.body.message.question).toBeUndefined();
-    expect(r.body.cart.lines.map((l: any) => [l.dish_id, l.quantity]).sort()).toEqual([["DTEST02", 1], ["DTEST04", 1]]);
-    expect(r.body.message.text).toMatch(/^Added 1 Test Lemon Rice\. Your order from Test Kitchen One comes to Rs 700, arriving in about \d+ minutes\. Place this order\? Say yes, or tell me what to change\.$/);
+    // "Two curries" counts for the curry, not for the side.
+    expect(JSON.stringify(calls[calls.length - 3]!.prompt)).not.toContain("asked for 2");
+    expect(r.body.cart.lines.map((l: any) => [l.dish_id, l.quantity]).sort()).toEqual([["DTEST02", 1], ["DTEST04", 2]]);
+    expect(r.body.message.text).toMatch(/^Added 1 Test Lemon Rice\. Your order from Test Kitchen One comes to Rs 1,100, arriving in about \d+ minutes\. Place this order\? Say yes, or tell me what to change\.$/);
   });
 
   dbIt("a question the model asks with ask_user is left alone, and a pick the model adds isn't added twice", async () => {
@@ -607,7 +609,19 @@ describe("Genie: a tapped dish gets added (eval #29)", () => {
     queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2 } }, { tool: "preview_order" }, { text: "Added two lemon rice." });
     const added = await say(other.token, again);
     expect(toolsOf(added)).toEqual(["genie:view_cart", "model:add_to_cart", "model:preview_order", "genie:view_cart"]);
-    expect(added.body.cart.lines.map((l: any) => [l.dish_id, l.quantity]).sort()).toEqual([["DTEST02", 2], ["DTEST04", 1]]);
+    expect(added.body.cart.lines.map((l: any) => [l.dish_id, l.quantity]).sort()).toEqual([["DTEST02", 2], ["DTEST04", 2]]);
+  });
+
+  dbIt("a pick that answers \"10 of something\" gets the 10 (eval #5), from the model's hint or code", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "search_restaurants", args: { query: "pulao" } }, { tool: "offer_dishes", args: { question: "No biryani here. One of these?", dish_ids: ["DTEST11"] } });
+    const offered = await say(token, "order 10 paneer biryanis for the office");
+    queue.push({ text: "Good choice." });
+    const r = await say(token, offered.body.message.question.options[0]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("and asked for 10 earlier in this conversation. Add 10 of it now");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "genie:add_to_cart", "genie:preview_order", "genie:view_cart"]);
+    expect(r.body.cart.lines.map((l: any) => [l.dish_id, l.quantity])).toEqual([["DTEST11", 10]]);
+    expect(r.body.message.preview).toMatchObject({ total_rupees: 2500, required_acknowledgements: ["HIGH_VALUE"] });
   });
 });
 

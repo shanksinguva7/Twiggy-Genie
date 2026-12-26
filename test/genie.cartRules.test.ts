@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreesToEmpty, asksToEmptyCart, nothingButEmpty, perDishLimitNote, tooManyOfOne, wantsEmptyCart } from "../src/genie/cartRules";
+import { agreesToEmpty, asksToEmptyCart, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "../src/genie/cartRules";
 import { progressLine, THINKING } from "../web/src/progress";
 
 describe("emptying the cart", () => {
@@ -50,6 +50,14 @@ describe("at most 10 of one dish", () => {
     for (const m of ["biryani under 300", "dosa in 30 minutes", "under 150 rupees", "Rs 250 pulao", "₹300 thali", "for 12 people", "300 se kam", "10 paneer biryanis", "budget 500 for biryani", "rated 45 stars", "DTEST02", "make it 10", "my budget is 500", "change the limit to 300", "make it under 300"]) {
       expect(tooManyOfOne(m), m).toBeNull();
     }
+  });
+
+  it("reads how many of a dish a request asks for, capped at 10", () => {
+    expect(portionsAsked("order 10 paneer biryanis for the office")).toBe(10);
+    expect(portionsAsked("two masala dosas please")).toBe(2);
+    expect(portionsAsked("3 x idli")).toBe(3);
+    expect(portionsAsked("15 lemon rice")).toBe(10);
+    for (const m of ["chicken biryani for two", "dinner for 12 people", "a dessert under 150", "dosa in 30 minutes", "egg fried rice please", "one dosa"]) expect(portionsAsked(m), m).toBeNull();
   });
 
   it("the note states the limit", () => {
