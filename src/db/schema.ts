@@ -254,6 +254,9 @@ export const genieConversations = pgTable("genie_conversations", {
   seenDishes: jsonb("seen_dishes").notNull().default(sql`'[]'::jsonb`),
   // Limits the user stated in chat (src/genie/limits.ts), checked before every preview.
   limits: jsonb("limits").notNull().default(sql`'{}'::jsonb`),
+  // The dishes last offered with offer_dishes and the ones the user picked
+  // (src/genie/choices.ts). add_to_cart takes only a picked dish or one already in the cart.
+  choices: jsonb("choices").notNull().default(sql`'{"offered":[],"chosen":[]}'::jsonb`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

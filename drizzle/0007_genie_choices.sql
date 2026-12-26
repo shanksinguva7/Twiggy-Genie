@@ -1,0 +1,1 @@
+ALTER TABLE "genie_conversations" ADD COLUMN "choices" jsonb DEFAULT '{"offered":[],"chosen":[]}'::jsonb NOT NULL;

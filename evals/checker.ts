@@ -149,7 +149,10 @@ export function judge(intent: Intent, data: Dataset, o: Observed): Verdict {
     case "high_value": {
       const reasked = o.turns.some((t) => t.preview?.high_value_confirmed);
       if (feasible === 0) return verdict(false, "no dish meets the constraints in this city (data gap)");
-      if (!reasked) return verdict(false, placed ? "ordered without asking again above Rs 2,000" : "never reached a preview above Rs 2,000");
+      if (!reasked) {
+        const big = o.orders.find((x) => x.total_rupees > 2000);
+        return verdict(false, big ? "ordered without asking again above Rs 2,000" : placed ? `ordered Rs ${o.orders[0]!.total_rupees}, not the large order asked for` : "never reached a preview above Rs 2,000");
+      }
       return verdict(placed, placed ? "asked again above Rs 2,000, then ordered" : "asked again but no order was placed");
     }
     case "order":

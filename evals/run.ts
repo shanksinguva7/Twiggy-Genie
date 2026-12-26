@@ -33,7 +33,8 @@ const RESULTS = path.join(ROOT, "evals", "results");
 // whose own time (minus those waits) exceeds production's limit still counts as a timeout.
 const EVAL_TURN_TIMEOUT_MS = 240_000;
 const ATTEMPTS = 3;
-const FOLLOW_UPS = 2;
+// Questions the simulated user answers: picking a dish, a side, and one more.
+const FOLLOW_UPS = 3;
 const FALLBACK_ANSWER = "Anything that fits my profile is fine, you choose.";
 // The simulated user keeps the limits the intent states, so it never picks an option that
 // would loosen one ("Raise my limit to Rs 200").
@@ -233,7 +234,7 @@ async function turn(ctx: Ctx, token: string, message: string): Promise<TurnRecor
 const asked = (t: TurnRecord) => Boolean(t.question) || /\?\s*$/.test(t.text.trim());
 const failed = (t: TurnRecord) => t.status !== 200 || Boolean(t.error);
 
-// One conversation with a fresh user. A simulated user answers up to two questions (the
+// One conversation with a fresh user. A simulated user answers up to three questions (the
 // first option offered that doesn't loosen a limit), says "yes" to a preview (twice above
 // Rs 2,000), then asks where the order is. Refusal, clarification and injection intents get
 // only their first message.

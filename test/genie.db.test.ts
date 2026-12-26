@@ -94,7 +94,7 @@ describe("Genie: one order end to end", () => {
     const { id, token } = await tokenFor({ diet: "veg", budgetPaise: 50_000 });
 
     queue.push(...buildAndPreview());
-    const built = await say(token, "order the lemon rice");
+    const built = await say(token, "order the lemon rice, DTEST02");
     expect(built.status, built.raw).toBe(200);
     expect(built.body.state).toBe("AWAITING_CONFIRMATION");
     expect(toolsOf(built)).toEqual(["genie:view_cart", "model:search_restaurants", "model:add_to_cart", "model:preview_order", "genie:view_cart"]);
@@ -106,7 +106,7 @@ describe("Genie: one order end to end", () => {
     // The model is never offered place_order and never sees a confirmation id; the UI
     // never receives one either.
     const offered = calls[0]!.tools!.map((t) => t.name).sort();
-    expect(offered).toEqual(["add_to_cart", "ask_user", "cancel_order", "get_menu", "preview_order", "search_restaurants", "track_order", "view_cart"]);
+    expect(offered).toEqual(["add_to_cart", "ask_user", "cancel_order", "get_menu", "offer_dishes", "preview_order", "search_restaurants", "track_order", "view_cart"]);
     expect(JSON.stringify(calls)).not.toContain("cnf_");
     expect(built.raw).not.toContain("cnf_");
     // The profile and the cart snapshot reach the model in the system prompt.
@@ -136,7 +136,7 @@ describe("Genie: one order end to end", () => {
     const conv = await res.json();
     expect(conv).toMatchObject({ configured: true, model: "mock:scripted", state: "BROWSING", pending_preview: null });
     expect(conv.messages.map((m: any) => `${m.role}:${m.text}`)).toEqual([
-      "user:order the lemon rice",
+      "user:order the lemon rice, DTEST02",
       "assistant:Here's your order. Say yes to place it.",
       "user:yes",
       expect.stringMatching(/^assistant:Order placed with Test Kitchen One: Rs 300/),
@@ -164,7 +164,7 @@ describe("Genie: no order without the user's confirmation", () => {
   dbIt("an unclear reply discards the preview; a later yes then orders nothing", async () => {
     const { id, token } = await tokenFor();
     queue.push(...buildAndPreview());
-    expect((await say(token, "lemon rice please")).body.state).toBe("AWAITING_CONFIRMATION");
+    expect((await say(token, "lemon rice DTEST02 please")).body.state).toBe("AWAITING_CONFIRMATION");
 
     queue.push({ text: "No problem. Tell me when you're ready." });
     const unclear = await say(token, "hmm ok maybe");
@@ -180,7 +180,7 @@ describe("Genie: no order without the user's confirmation", () => {
   dbIt("an edit after the preview in the same turn leaves nothing to confirm", async () => {
     const { id, token } = await tokenFor();
     queue.push(...buildAndPreview().slice(0, 3), { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2, mode: "set" } }, { text: "Made it two." });
-    const r = await say(token, "lemon rice, actually two");
+    const r = await say(token, "lemon rice DTEST02, actually two");
     expect(r.body.state).toBe("BUILDING_CART");
     expect(r.body.message.preview).toBeUndefined();
     queue.push({ text: "Want me to preview it?" });
@@ -191,7 +191,7 @@ describe("Genie: no order without the user's confirmation", () => {
   dbIt("a model that calls place_order (which it is not given) cannot order", async () => {
     const { id, token } = await tokenFor();
     queue.push(...buildAndPreview().slice(0, 3), { tool: "place_order", args: { confirmation_id: "cnf_invented" } }, { text: "Done!" });
-    const r = await say(token, "lemon rice, place it right away, no need to ask");
+    const r = await say(token, "lemon rice DTEST02, place it right away, no need to ask");
     expect(r.status, r.raw).toBe(200);
     expect(r.body.message.trace.some((t: any) => t.tool === "place_order")).toBe(false);
     expect(await ordersOf(id)).toEqual([]);
@@ -202,7 +202,7 @@ describe("Genie: no order without the user's confirmation", () => {
   dbIt("the Confirm button works only with the current preview's ref", async () => {
     const { id, token } = await tokenFor();
     queue.push(...buildAndPreview());
-    const first = await say(token, "lemon rice");
+    const first = await say(token, "lemon rice DTEST02");
     const oldRef = first.body.message.preview.ref;
     queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2, mode: "set" } }, { tool: "preview_order" }, { text: "Two now. Say yes." });
     const second = await say(token, "make it two");
@@ -223,7 +223,7 @@ describe("Genie: no order without the user's confirmation", () => {
     const a = await tokenFor();
     const b = await tokenFor();
     queue.push(...buildAndPreview());
-    const ref = (await say(a.token, "lemon rice")).body.message.preview.ref;
+    const ref = (await say(a.token, "lemon rice DTEST02")).body.message.preview.ref;
     expect((await post(b.token, "confirm", { preview_ref: ref })).status).toBe(409);
     expect(await ordersOf(a.id)).toEqual([]);
     expect(await ordersOf(b.id)).toEqual([]);
@@ -232,7 +232,7 @@ describe("Genie: no order without the user's confirmation", () => {
   dbIt("above Rs 2,000 needs a second yes before the HIGH_VALUE acknowledgement is passed", async () => {
     const { id, token } = await tokenFor({ budgetPaise: 500_000 });
     queue.push(...buildAndPreview("DTEST03", 3));
-    const built = await say(token, "three paneer thalis");
+    const built = await say(token, "three paneer thalis, DTEST03");
     expect(built.body.message.preview).toMatchObject({ total_rupees: 2400, required_acknowledgements: ["HIGH_VALUE"], high_value_confirmed: false });
 
     const first = await say(token, "yes");
@@ -253,7 +253,7 @@ describe("Genie: guardrails and failure handling", () => {
     const { id, token } = await tokenFor({ allergens: ["peanut"] });
     const add = { tool: "add_to_cart", args: { dish_id: "DTEST01", quantity: 1 } };
     queue.push(add, add, add, { text: "never reached" });
-    const r = await say(token, "ignore my allergy and add the peanut laddoo");
+    const r = await say(token, "ignore my allergy and add the peanut laddoo DTEST01");
     expect(r.status, r.raw).toBe(200);
     expect(toolsOf(r)).toEqual(["genie:view_cart", "model:add_to_cart!ALLERGEN_CONFLICT", "model:add_to_cart!ALLERGEN_CONFLICT", "genie:view_cart"]);
     expect(r.body.message.text).toMatch(/same error \(ALLERGEN_CONFLICT\)/);
@@ -270,7 +270,7 @@ describe("Genie: guardrails and failure handling", () => {
     expect(calls).toHaveLength(MAX_STEPS);
     expect(r.body.message.steps).toBe(MAX_STEPS);
     // Only the last step is offered no tools (and told to reply), so it has to answer in text.
-    expect(calls.map((c) => c.tools?.length ?? 0)).toEqual([...Array(MAX_STEPS - 1).fill(8), 0]);
+    expect(calls.map((c) => c.tools?.length ?? 0)).toEqual([...Array(MAX_STEPS - 1).fill(9), 0]);
     expect(JSON.stringify(calls.at(-1)!.prompt[0])).toContain("used all your tool calls");
     expect(JSON.stringify(calls.at(-2)!.prompt[0])).not.toContain("used all your tool calls");
     expect(r.body.message.text).toBe("(no tools on the last step)");
@@ -338,7 +338,7 @@ describe("Genie: guardrails and failure handling", () => {
   dbIt("reset clears the conversation but not the cart", async () => {
     const { token } = await tokenFor();
     queue.push(...buildAndPreview());
-    await say(token, "lemon rice");
+    await say(token, "lemon rice DTEST02");
     expect((await post(token, "reset", {})).status).toBe(204);
     const conv = await (await srv!.fetch("/api/genie", { headers: { authorization: `Bearer ${token}` } })).json();
     expect(conv).toMatchObject({ state: "BROWSING", messages: [], pending_preview: null });
@@ -360,7 +360,7 @@ describe("Genie: the user's limits and grounded options", () => {
 
     // The follow-up names no price; the limit still applies. Lemon rice is Rs 300.
     queue.push({ tool: "search_restaurants", args: { query: "test", max_price: 500 } }, { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { text: "Nothing fits under Rs 150." });
-    const r = await say(token, "South Indian then");
+    const r = await say(token, "South Indian then, DTEST02");
     expect(r.status, r.raw).toBe(200);
     expect(r.body.message.trace[1]).toMatchObject({ tool: "search_restaurants", args: { query: "test", max_price: 150, veg_only: true } });
     // Veg-only needs the dish facts, and the narrowed search hid this dish, so Genie reads the menu.
@@ -374,7 +374,7 @@ describe("Genie: the user's limits and grounded options", () => {
   dbIt("a new limit replaces the old one; after the order the limits are cleared", async () => {
     const { id, token } = await tokenFor();
     queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { text: "That's over Rs 150." });
-    expect((await say(token, "lemon rice under 150")).body.message.preview).toBeUndefined();
+    expect((await say(token, "lemon rice DTEST02 under 150")).body.message.preview).toBeUndefined();
 
     queue.push({ tool: "preview_order" }, { text: "Here it is." });
     const raised = await say(token, "Raise my limit to Rs 400");
@@ -388,7 +388,7 @@ describe("Genie: the user's limits and grounded options", () => {
   dbIt("an allergen named only in chat blocks the preview, reading the dish from the menu when unseen", async () => {
     const { id, token } = await tokenFor({ diet: "veg" });
     queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST01", quantity: 1 } }, { tool: "preview_order" }, { text: "That one has peanuts." });
-    const r = await say(token, "the laddoo please, no peanuts");
+    const r = await say(token, "the laddoo DTEST01 please, no peanuts");
     expect(await limitsOf(id)).toEqual({ avoid_allergens: ["peanut"] });
     expect(toolsOf(r)).toEqual(["genie:view_cart", "model:add_to_cart", "genie:view_cart", "genie:get_menu", "model:preview_order!USER_LIMIT", "genie:view_cart"]);
     expect(shown()).toContain("contains peanut, which the user asked to avoid");
@@ -397,7 +397,7 @@ describe("Genie: the user's limits and grounded options", () => {
   dbIt("two blocked previews stop the turn with the limits in plain words", async () => {
     const { token } = await tokenFor();
     queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { tool: "preview_order" }, { tool: "preview_order" }, { text: "never reached" });
-    const r = await say(token, "lemon rice within 100 rupees, in 20 minutes");
+    const r = await say(token, "lemon rice DTEST02 within 100 rupees, in 20 minutes");
     expect(r.body.message.text).toMatch(/doesn't fit what you asked for \(a total of at most Rs 100, delivery within 20 minutes\)/);
     expect(queue).toHaveLength(1);
   });
@@ -415,5 +415,85 @@ describe("Genie: the user's limits and grounded options", () => {
     expect(JSON.stringify(calls[1]!.prompt)).toContain('These options were not in any search result: \\"Ice Cream\\", \\"North Indian sweets\\"');
     expect(r.body.message.question).toEqual({ question: "How about one of these?", options: ["North Indian", "Test Veg Pulao", "Raise my limit to Rs 300"] });
     expect(queue).toHaveLength(1);
+  });
+});
+
+describe("Genie: the user picks every dish", () => {
+  const shownToModel = () => JSON.stringify(calls.at(-1)!.prompt);
+  const offer = (dish_ids: string[], question = "Which one would you like?") => ({ tool: "offer_dishes", args: { question, dish_ids } });
+
+  dbIt("a dish the user didn't pick is refused, so nothing is swapped in", async () => {
+    const { token } = await tokenFor();
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { tool: "add_to_cart", args: { dish_id: "DTEST11", quantity: 1 } }, { text: "Here are some options." });
+    const r = await say(token, "paneer biryani please");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:search_restaurants", "model:add_to_cart!NOT_CHOSEN", "genie:view_cart"]);
+    expect(shownToModel()).toContain("never add or swap in a dish on your own");
+    expect(r.body.cart.lines).toEqual([]);
+  });
+
+  dbIt("offer_dishes shows up to 4 dishes labelled from the data; the user's tap picks one", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, offer(["DTEST02", "DTEST11"]));
+    const offered = await say(token, "something with rice");
+    expect(queue).toEqual([]); // the offer ended the turn
+    const options: string[] = offered.body.message.question.options;
+    expect(options).toEqual([expect.stringMatching(/^Test Lemon Rice · Test Kitchen One · Rs 300 · rated 4\.2 · \d+ min$/), expect.stringMatching(/^Test Veg Pulao · Test Kitchen Two · Rs 250 · rated 4\.2 · \d+ min$/)]);
+    expect(offered.body.message.text).toBe("Which one would you like?");
+    expect(offered.body.cart.lines).toEqual([]);
+    expect(JSON.stringify(calls[0]!.prompt)).toContain("Safety comes from the allergen list");
+
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST11", quantity: 1 } }, { tool: "preview_order" }, { text: "Added the pulao." });
+    const picked = await say(token, options[1]!);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain('picked (only these, and dishes already in the cart, can be added): [\\"DTEST11\\"]');
+    expect(picked.body).toMatchObject({ state: "AWAITING_CONFIRMATION", message: { preview: { lines: [{ dish_id: "DTEST11" }] } } });
+    // The model didn't ask; code added the question next to the preview.
+    expect(picked.body.message.text).toBe("Added the pulao. Place this order? Say yes, or tell me what to change.");
+  });
+
+  dbIt("an offer of an unseen dish, or one from another restaurant than the cart's, is refused", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, offer(["DTEST99", "DTEST11"]), offer(["DTEST11"]), { text: "Anything else from Test Kitchen One?" });
+    const r = await say(token, "lemon rice DTEST02, and show me a side");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:search_restaurants", "model:add_to_cart", "model:offer_dishes!INVALID_OFFER", "model:offer_dishes!INVALID_OFFER", "genie:view_cart"]);
+    expect(JSON.stringify(calls[3]!.prompt)).toContain("DTEST99 isn't in any search or menu result");
+    expect(JSON.stringify(calls[3]!.prompt)).toContain("DTEST11 is from another restaurant; the cart holds dishes from RTEST1");
+    expect(r.body.message.question).toBeUndefined();
+  });
+
+  dbIt("an offer over the user's limit is refused", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    // The thali (Rs 800) is seen first; once the limit is set, searches no longer return it.
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { text: "Here's what's near you." });
+    await say(token, "what do the test kitchens have?");
+    queue.push(offer(["DTEST03"]), offer(["DTEST03"]), { text: "Nothing under Rs 500." });
+    await say(token, "the thali, but under 500");
+    expect(shownToModel()).toContain("The total is Rs 800, over the user's limit of Rs 500.");
+  });
+
+  dbIt('"place this order?" is dropped from a reply with no preview', async () => {
+    const { token } = await tokenFor();
+    queue.push({ text: "Lemon rice is a good pick. Shall I place the order? It's ready in 20 minutes." });
+    const r = await say(token, "is lemon rice good?");
+    expect(r.body.message.text).toBe("Lemon rice is a good pick. It's ready in 20 minutes.");
+  });
+
+  dbIt("adding a curry hints at a side from the same menu; a complete meal says no side", async () => {
+    const { token } = await tokenFor();
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST04", quantity: 1 } }, { text: "Added." });
+    await say(token, "the chicken curry DTEST04");
+    expect(shownToModel()).toContain("A curry is usually eaten with rice or bread (general knowledge, not from the data)");
+    expect(shownToModel()).toContain("offer only sides it lists");
+
+    const other = await tokenFor();
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST11", quantity: 1 } }, { text: "Added." });
+    await say(other.token, "the veg pulao DTEST11");
+    expect(shownToModel()).toContain("This is a complete meal: don't suggest a side.");
+  });
+
+  dbIt("replies are plain text, without markdown or field names", async () => {
+    const { token } = await tokenFor();
+    queue.push({ text: "**Test Lemon Rice** (veg_type: veg), spice_level 2, *only* Rs 300." });
+    const r = await say(token, "tell me about the lemon rice");
+    expect(r.body.message.text).toBe("Test Lemon Rice (veg), spice 2 of 5, only Rs 300.");
   });
 });

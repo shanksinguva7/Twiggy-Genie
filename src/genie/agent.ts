@@ -7,11 +7,13 @@ import type { Db } from "../db/client";
 import { genieConversations, genieMessages } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { profileResponse } from "../profile";
+import { labelFor, MAX_OFFERED, NO_CHOICES, updateChoices, type Choices, type OfferedDish } from "./choices";
 import { ungrounded, vocabulary } from "./grounding";
 import { checkCart, hasLimits, narrowSearch, updateLimits, type CartFacts, type DishFacts, type Limits } from "./limits";
 import { isConfirmation } from "./matcher";
 import { openMcp, type GenieMcp, type McpCallResult } from "./mcp";
 import { systemPrompt } from "./prompt";
+import { asksToPlace, pairingHint, plainText, withoutPlaceQuestion } from "./replies";
 
 // Genie: one turn per user message (PLAN "Genie agent design", without streaming).
 //
@@ -23,10 +25,17 @@ import { systemPrompt } from "./prompt";
 // Anything else discards the preview and goes back to the model. HIGH_VALUE needs a second
 // yes before the acknowledgement is passed.
 //
-// Two more rules live in code, not in the prompt. Limits the user states ("under 150", "in
-// 30 minutes", "no peanuts") are kept across turns, narrow every search and are checked
-// against the cart before preview_order runs (limits.ts). And ask_user options may name
-// only dishes, restaurants or cuisines that a search returned (grounding.ts).
+// More rules live in code, not in the prompt:
+// - Limits the user states ("under 150", "in 30 minutes", "no peanuts") are kept across
+//   turns, narrow every search and are checked against the cart before preview_order runs
+//   (limits.ts).
+// - Genie adds only dishes the user picked: the model shows up to 4 with offer_dishes,
+//   whose labels code builds from the data, and add_to_cart refuses any other dish that
+//   isn't already in the cart (choices.ts).
+// - ask_user options may name only dishes, restaurants or cuisines a search returned
+//   (grounding.ts).
+// - Replies are plain text, and ask to place the order only while a preview is shown
+//   (replies.ts).
 
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 
@@ -93,6 +102,10 @@ type SeenDish = {
   cuisine?: string;
   veg_type?: string;
   allergens?: string[] | null;
+  // The restaurant's rating and delivery time, and whether it takes orders now.
+  rating?: number;
+  eta_min?: number | null;
+  orderable?: boolean;
 };
 type Conversation = typeof genieConversations.$inferSelect;
 
@@ -167,6 +180,9 @@ function rememberDishes(seen: SeenDish[], data: Record<string, any>, tool: strin
       cuisine: r?.cuisine,
       veg_type: d.veg_type,
       allergens: d.allergens ?? null,
+      rating: r?.rating,
+      eta_min: r?.eta_min ?? null,
+      orderable: r?.orderable,
     });
   if (tool === "search_restaurants") for (const r of data.restaurants ?? []) for (const d of r.dishes ?? []) add(d, r);
   if (tool === "get_menu") for (const d of data.dishes ?? []) add(d, data.restaurant);
@@ -260,8 +276,8 @@ export function createGenie(deps: GenieDeps) {
       state,
       pendingConfirmationId: null,
       pendingPreview: null,
-      // An order ends the request, so its limits end with it.
-      ...(placed.ok && { limits: {} }),
+      // An order ends the request, so its limits and picks end with it.
+      ...(placed.ok && { limits: {}, choices: NO_CHOICES }),
       history: trim(history.concat({ role: "assistant", content: text })),
     });
     const message = await saveMessage(user.id, "assistant", text, data, at());
@@ -279,11 +295,16 @@ export function createGenie(deps: GenieDeps) {
     const failures = new Map<string, number>();
     let loopStopped: string | null = null;
     const limits = conv.limits as Limits;
-    // Set by a valid ask_user call, which ends the turn.
+    let choices = conv.choices as Choices;
+    // Set by a valid ask_user or offer_dishes call, which ends the turn.
     let asked: MessageData["question"];
     let ungroundedTries = 0;
+    let offerTries = 0;
 
     const before = await codeCall(mcp, trace, "view_cart", {});
+    // Dishes in the cart may be edited ("make it two") without being picked again.
+    let cart: Record<string, any> | null = before.ok ? before.data : null;
+    const inCart = (id: string) => Boolean(cart?.lines?.some((l: { dish_id: string }) => l.dish_id === id));
     const listed = await mcp.tools();
     const tools: ToolSet = {};
     for (const info of listed) {
@@ -295,9 +316,13 @@ export function createGenie(deps: GenieDeps) {
         execute: async (input: unknown) => {
           const args = narrowSearch(limits, info.name, (input ?? {}) as Record<string, unknown>);
           const blocked = info.name === "preview_order" ? await limitProblems() : null;
+          const dishId = String(args.dish_id ?? "");
+          const unpicked = info.name === "add_to_cart" && !choices.chosen.includes(dishId) && !inCart(dishId);
           const r: McpCallResult = blocked
             ? { ok: false, error: { code: "USER_LIMIT", message: blocked.join(" "), hint: USER_LIMIT_HINT }, text: blocked.join(" ") }
-            : await mcp.call(info.name, args);
+            : unpicked
+              ? { ok: false, error: { code: "NOT_CHOSEN", message: `The user hasn't picked ${dishId}.`, hint: NOT_CHOSEN_HINT }, text: `The user hasn't picked ${dishId}.` }
+              : await mcp.call(info.name, args);
           trace.push(traceEntry(info.name, args, r, "model"));
           if (blocked) {
             preview = null;
@@ -320,14 +345,60 @@ export function createGenie(deps: GenieDeps) {
           if (info.name === "add_to_cart") {
             preview = null;
             pendingId = null;
+            cart = r.data;
+            const added = r.data.lines?.find((l: { dish_id: string }) => l.dish_id === dishId);
+            const hint = added && Number(args.quantity) > 0 ? pairingHint(txt(added.name)) : undefined;
+            return { ...(compactForModel(r.data) as object), ...(hint && { pairing_hint: hint }) };
           }
           return compactForModel(r.data);
         },
       });
     }
+    tools.offer_dishes = tool({
+      description:
+        "Show the user 1 to 4 dishes to choose from, with a short question. Ends your turn. Use dish ids from search_restaurants or get_menu results in this conversation; the app shows each dish's name, restaurant, price, rating and ETA, so don't repeat them. Add a dish to the cart only after the user picks it.",
+      inputSchema: z.object({ question: z.string().max(200), dish_ids: z.array(z.string().max(20)).min(1).max(MAX_OFFERED) }),
+      execute: async ({ question, dish_ids }) => {
+        const known = new Map(seen.map((d) => [d.id, d]));
+        const problems: string[] = [];
+        const valid: OfferedDish[] = [];
+        for (const id of [...new Set(dish_ids)]) {
+          const why = offerProblem(known.get(id), id);
+          if (why) problems.push(why);
+          else {
+            const d = known.get(id)!;
+            valid.push({ dish_id: id, name: d.name, restaurant_name: d.restaurant_name ?? "", label: labelFor({ ...d, restaurant_name: d.restaurant_name ?? "" }) });
+          }
+        }
+        if (problems.length && (offerTries++ < UNGROUNDED_RETRIES || valid.length === 0)) {
+          trace.push({ tool: "offer_dishes", args: { question, dish_ids }, ok: false, summary: short(problems.join(" ")), by: "model", error_code: "INVALID_OFFER" });
+          return { error: { code: "INVALID_OFFER", message: problems.join(" "), hint: "Offer only open dishes from this conversation's search or menu results that fit the user's limits." } };
+        }
+        choices = { ...choices, offered: valid };
+        asked = { question, options: valid.map((o) => o.label) };
+        trace.push({ tool: "offer_dishes", args: { question, dish_ids }, ok: true, summary: question, by: "model" });
+        return { shown: valid.map((o) => o.label) };
+      },
+    });
+
+    // Why this dish can't be offered now, or null when it can.
+    function offerProblem(d: SeenDish | undefined, id: string): string | null {
+      if (!d) return `${id} isn't in any search or menu result in this conversation.`;
+      if (d.orderable === false) return `${id} is from a restaurant that is closed now.`;
+      const cartRestaurant = cart?.lines?.length ? cart.restaurant?.id : undefined;
+      if (cartRestaurant && d.restaurant_id !== cartRestaurant && !inCart(id))
+        return `${id} is from another restaurant; the cart holds dishes from ${cartRestaurant}. Offer dishes from that restaurant, or ask whether to start a new cart.`;
+      // This dish on its own, with the cart's total so far: the lines already in the cart
+      // are checked again at preview.
+      const total = Number(cart?.total_rupees ?? 0) + d.price_rupees;
+      const lines = [{ dish_id: id, quantity: 1, unit_price_rupees: d.price_rupees }];
+      const over = checkCart(limits, { lines, total_rupees: total, eta: d.eta_min ? { minutes: d.eta_min } : null }, () => ({ name: d.name, veg_type: d.veg_type, allergens: d.allergens }));
+      return over.length ? `${id}: ${over.join(" ")}` : null;
+    }
+
     tools.ask_user = tool({
       description:
-        "Ask the user one short clarifying question with 2 to 4 tappable options. Ends your turn. Use only when you cannot proceed; never ask about diet, allergens or city. Options may name only dishes, restaurants or cuisines from tool results.",
+        "Ask the user one short clarifying question with 2 to 4 tappable options (use offer_dishes for a choice of dishes). Ends your turn. Use only when you cannot proceed; never ask about diet, allergens or city. Options may name only dishes, restaurants or cuisines from tool results.",
       inputSchema: z.object({ question: z.string().max(300), options: z.array(z.string().max(60)).min(2).max(4) }),
       execute: async ({ question, options }) => {
         const bad = ungrounded(options, vocabulary(seen));
@@ -377,6 +448,8 @@ export function createGenie(deps: GenieDeps) {
       cart: cartForPrompt(before.ok ? before.data : null),
       seenDishes: seen.map(({ id, name, price_rupees, spice_level, restaurant_id }) => ({ id, name, price_rupees, spice_level, restaurant_id })),
       limits,
+      offered: choices.offered.map(({ dish_id, label }) => ({ dish_id, label })),
+      picked: choices.chosen,
     });
     const started = Date.now();
     let text = "";
@@ -420,20 +493,26 @@ ${LAST_STEP_NOTE}` } : undefined),
 
     if (loopStopped === "USER_LIMIT") {
       text = `That doesn't fit what you asked for (${describeLimits(limits)}). Tell me what to change, or give me a new limit.`;
+    } else if (loopStopped === "NOT_CHOSEN") {
+      text = "Pick a dish first and I'll add it to your cart. Tell me what you'd like and I'll show you options.";
     } else if (loopStopped) {
       text = `I keep getting the same error (${loopStopped}), so I've stopped trying. Could you tell me what to change?`;
     } else if (error === "MODEL_RATE_LIMITED") {
       text = "Sorry, I've hit my language model's request limit for now. Nothing was ordered. Please try again in a minute.";
     } else if (error) {
       text = "Sorry, I couldn't reach my language model just now. Nothing was ordered. Please try again in a moment.";
-    } else if (!text) {
-      text = preview ? "Here's your order. Say yes to place it, or tell me what to change." : "Sorry, I couldn't work that out. Could you say it another way?";
     }
 
-    const after = await codeCall(mcp, trace, "view_cart", {});
-    const cart = after.ok ? after.data : null;
     // Only a turn that ends on a successful preview (and didn't fail) waits for a yes.
     const card = preview && pendingId && !error && !loopStopped ? previewCard(preview, randomBytes(9).toString("base64url")) : null;
+    text = plainText(text);
+    // "Place this order?" belongs only next to a preview the user can confirm.
+    if (!card && asksToPlace(text)) text = withoutPlaceQuestion(text);
+    if (card && !asksToPlace(text)) text = `${text} Place this order? Say yes, or tell me what to change.`.trim();
+    if (!text) text = card ? "Here's your order. Place this order? Say yes, or tell me what to change." : "Sorry, I couldn't work that out. Could you say it another way?";
+
+    const after = await codeCall(mcp, trace, "view_cart", {});
+    cart = after.ok ? after.data : null;
     const state: GenieState = card ? "AWAITING_CONFIRMATION" : stateForCart(cart);
     await saveConversation(user.id, {
       state,
@@ -441,6 +520,7 @@ ${LAST_STEP_NOTE}` } : undefined),
       pendingPreview: card,
       seenDishes: seen,
       limits,
+      choices,
       history: trim(history.concat({ role: "user", content: userText }, { role: "assistant", content: text })),
     });
     const data: MessageData = {
@@ -472,7 +552,7 @@ ${LAST_STEP_NOTE}` } : undefined),
     async chat(user: AuthUser, token: string, text: string): Promise<TurnResult> {
       return exclusive(user.id, async () => {
         let conv = await loadConversation(user.id);
-        conv = { ...conv, limits: updateLimits(conv.limits as Limits, text) };
+        conv = { ...conv, limits: updateLimits(conv.limits as Limits, text), choices: updateChoices(conv.choices as Choices, text) };
         const confirming = conv.state === "AWAITING_CONFIRMATION" && conv.pendingConfirmationId !== null && isConfirmation(text);
         if (!confirming && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
         const mcp = await openMcp(deps.mcpUrl(), token);
@@ -521,7 +601,9 @@ export type Genie = ReturnType<typeof createGenie>;
 
 const UNGROUNDED_RETRIES = 1;
 const USER_LIMIT_HINT =
-  'Change the cart to fit (a cheaper dish, fewer portions, a faster restaurant). If nothing fits, say so and ask with ask_user whether to change the limit, offering for example "Raise my limit to Rs 200" as one option.';
+  'Change the cart to fit: fewer portions, or offer the user cheaper or faster dishes with offer_dishes. If nothing fits, say so and ask with ask_user whether to change the limit, offering for example "Raise my limit to Rs 200" as one option.';
+const NOT_CHOSEN_HINT =
+  "Add only a dish the user picked. Show candidates with offer_dishes (up to 4 from the search results) and add the one they choose; never add or swap in a dish on your own.";
 
 // "a total of at most Rs 150, delivery within 30 minutes", for a reply.
 function describeLimits(l: Limits): string {
