@@ -6,7 +6,7 @@ import { isConfirmation } from "./matcher";
 // by tapping a label, a number ("the second one"), the dish's name or, for a single
 // offer, a plain yes. A dish id typed by the user ("add D0754") is a pick too.
 
-export type OfferedDish = { dish_id: string; name: string; restaurant_name: string; label: string };
+export type OfferedDish = { dish_id: string; name: string; restaurant_name: string; restaurant_id?: string; label: string };
 export type Choices = { offered: OfferedDish[]; chosen: string[] };
 export const NO_CHOICES: Choices = { offered: [], chosen: [] };
 export const MAX_OFFERED = 4;

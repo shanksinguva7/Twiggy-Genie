@@ -514,6 +514,11 @@ describe("Genie: the user picks every dish", () => {
     const shown = JSON.stringify(calls.at(-1)!.prompt);
     expect(shown).toContain("Two searches found nothing for what the user asked. Stop searching.");
     expect(shown).toMatch(/"alternatives":\[\{"id":"R/);
+    // The model only wrote about it, so code shows the alternatives as the choice.
+    expect(r.body.message.text).toBe("No unicorn stew here.\n\nWould you like one of these instead?");
+    expect(r.body.message.question.options.length).toBeGreaterThan(0);
+    expect(r.body.message.question.options.length).toBeLessThanOrEqual(4);
+    for (const o of r.body.message.question.options) expect(o).toMatch(/ · Rs \d+ · rated [\d.]+ · \d+ min$/);
   });
 
   dbIt("a dish from another restaurant that the user didn't pick never replaces the cart", async () => {

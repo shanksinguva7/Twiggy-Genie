@@ -367,6 +367,7 @@ export function createGenie(deps: GenieDeps) {
     let perDishAsked = tooManyOfOne(userText);
     let perDishHit = perDishAsked !== null;
     let emptySearches = 0;
+    let alternatives: string[] = [];
 
     const before = await call("view_cart", {});
     // Dishes in the cart may be edited ("make it two") without being picked again.
@@ -423,6 +424,8 @@ export function createGenie(deps: GenieDeps) {
             const alt = await call("search_restaurants", narrowSearch(limits, "search_restaurants", { limit: 6 }));
             if (alt.ok && alt.data.restaurants?.length) {
               seen = rememberDishes(seen, alt.data, "search_restaurants");
+              // One dish per restaurant, offered by code if the model ends without offering.
+              alternatives = alt.data.restaurants.flatMap((x: any) => x.dishes?.[0]?.id ?? []).slice(0, MAX_OFFERED);
               return { ...(compactForModel(r.data) as object), alternatives: compactForModel(alt.data.restaurants), next_step: NOTHING_FOUND_STEP };
             }
           }
@@ -449,32 +452,42 @@ export function createGenie(deps: GenieDeps) {
         "Show the user 1 to 4 dishes to choose from, with a short question. Ends your turn. Use dish ids from search_restaurants or get_menu results in this conversation; the app shows each dish's name, restaurant, price, rating and ETA, so don't repeat them. Add a dish to the cart only after the user picks it.",
       inputSchema: z.object({ question: z.string().max(200), dish_ids: z.array(z.string().max(20)).min(1).max(MAX_OFFERED) }),
       execute: async ({ question, dish_ids }) => {
-        const known = new Map(seen.map((d) => [d.id, d]));
-        const problems: string[] = [];
-        const valid: OfferedDish[] = [];
-        for (const id of [...new Set(dish_ids)]) {
-          const why = offerProblem(known.get(id), id);
-          if (why) problems.push(why);
-          else {
-            const d = known.get(id)!;
-            valid.push({ dish_id: id, name: d.name, restaurant_name: d.restaurant_name ?? "", label: labelFor({ ...d, restaurant_name: d.restaurant_name ?? "" }) });
-          }
-        }
+        const { valid, problems } = offerOf(dish_ids);
         if (problems.length && (offerTries++ < UNGROUNDED_RETRIES || valid.length === 0)) {
           record({ tool: "offer_dishes", args: { question, dish_ids }, ok: false, summary: short(problems.join(" ")), by: "model", error_code: "INVALID_OFFER" });
           return { error: { code: "INVALID_OFFER", message: problems.join(" "), hint: "Offer only open dishes from this conversation's search or menu results that fit the user's limits." } };
         }
-        // A cart holds one restaurant, so the user is told before picking that a dish from
-        // another one replaces what's in it.
-        const cartFrom = cartRestaurant();
-        const elsewhere = cartFrom ? valid.filter((o) => known.get(o.dish_id)!.restaurant_id !== cartFrom.id) : [];
-        const replaces = cartFrom && elsewhere.length ? `Picking ${elsewhere.length === valid.length ? "one" : "one from another restaurant"} replaces your cart from ${cartFrom.name}.` : "";
-        choices = { ...choices, offered: valid };
-        asked = { question: replaces ? `${question} ${replaces}` : question, options: valid.map((o) => o.label) };
-        record({ tool: "offer_dishes", args: { question, dish_ids }, ok: true, summary: asked.question, by: "model" });
+        showOffer(question, valid);
+        record({ tool: "offer_dishes", args: { question, dish_ids }, ok: true, summary: asked!.question, by: "model" });
         return { shown: valid.map((o) => o.label) };
       },
     });
+
+    // The dishes among these ids that can be offered now, labelled from the data.
+    function offerOf(ids: string[]): { valid: OfferedDish[]; problems: string[] } {
+      const known = new Map(seen.map((d) => [d.id, d]));
+      const problems: string[] = [];
+      const valid: OfferedDish[] = [];
+      for (const id of [...new Set(ids)]) {
+        const why = offerProblem(known.get(id), id);
+        if (why) problems.push(why);
+        else {
+          const d = known.get(id)!;
+          valid.push({ dish_id: id, name: d.name, restaurant_name: d.restaurant_name ?? "", restaurant_id: d.restaurant_id, label: labelFor({ ...d, restaurant_name: d.restaurant_name ?? "" }) });
+        }
+      }
+      return { valid, problems };
+    }
+
+    // Ends the turn on a choice of dishes. A cart holds one restaurant, so the user is told
+    // before picking that a dish from another one replaces what's in it.
+    function showOffer(question: string, valid: OfferedDish[]) {
+      const cartFrom = cartRestaurant();
+      const elsewhere = cartFrom ? valid.filter((o) => o.restaurant_id !== cartFrom.id) : [];
+      const replaces = cartFrom && elsewhere.length ? `Picking ${elsewhere.length === valid.length ? "one" : "one from another restaurant"} replaces your cart from ${cartFrom.name}.` : "";
+      choices = { ...choices, offered: valid };
+      asked = { question: [question, replaces].filter(Boolean).join(" "), options: valid.map((o) => o.label) };
+    }
 
     function cartRestaurant(): { id: string; name: string } | null {
       return cart?.lines?.length && cart.restaurant?.id ? { id: cart.restaurant.id, name: txt(cart.restaurant.name) } : null;
@@ -590,9 +603,15 @@ ${LAST_STEP_NOTE}` } : undefined),
       sentences.flush();
       steps = (await result.steps).length;
       text = (await result.text).trim();
+      // Nothing matched and the model only wrote about it ("try one of these instead?"):
+      // the alternatives code found are shown as the choice.
+      if (!asked && !preview && alternatives.length && !loopStopped) {
+        const { valid } = offerOf(alternatives);
+        if (valid.length) showOffer(/\?\s*$/.test(text) ? "" : "Would you like one of these instead?", valid);
+      }
       if (asked) {
         question = asked;
-        text = text ? `${text}\n\n${asked.question}` : asked.question;
+        text = [text, asked.question].filter(Boolean).join("\n\n");
       }
       const total = await result.totalUsage;
       usage = { input_tokens: total.inputTokens ?? 0, output_tokens: total.outputTokens ?? 0 };
