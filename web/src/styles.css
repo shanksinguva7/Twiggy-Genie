@@ -428,12 +428,10 @@ label {
 .steps li.now {
   font-weight: 600;
 }
-/* The turn in progress: tool calls as they run, then the streamed text. */
+/* The turn in progress: one friendly line, then the streamed text; the tool calls are in
+   a closed trace. */
 .live-trace {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
+  margin-top: 6px;
 }
 .live-trace li.bad code:first-of-type {
   text-decoration: line-through;

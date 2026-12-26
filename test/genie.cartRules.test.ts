@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { agreesToEmpty, asksToEmptyCart, nothingButEmpty, perDishLimitNote, tooManyOfOne, wantsEmptyCart } from "../src/genie/cartRules";
+import { progressLine, THINKING } from "../web/src/progress";
+
+describe("emptying the cart", () => {
+  it("recognises a request to empty the cart, in English and Hinglish", () => {
+    for (const m of ["empty my cart", "Clear the cart please", "empty cart", "reset my cart", "please clear out my whole cart", "start a new cart", "cart khali karo", "remove everything"]) {
+      expect(wantsEmptyCart(m), m).toBe(true);
+    }
+  });
+
+  it("a question about the cart, or a negation, is not a request", () => {
+    for (const m of ["is my cart empty?", "why did you clear my cart?", "don't clear my cart", "what's in my cart", "add rice to my cart", "clear soup please"]) {
+      expect(wantsEmptyCart(m), m).toBe(false);
+    }
+  });
+
+  it("tells a bare request from one that asks for more", () => {
+    expect(nothingButEmpty("empty my cart")).toBe(true);
+    expect(nothingButEmpty("ok, please clear the cart now")).toBe(true);
+    expect(nothingButEmpty("yes")).toBe(true);
+    expect(nothingButEmpty("yes, empty it")).toBe(true);
+    expect(nothingButEmpty("empty my cart and find me a dosa")).toBe(false);
+    expect(nothingButEmpty("yes, and add the pulao")).toBe(false);
+  });
+
+  it("knows when Genie asked whether to empty the cart, and a yes to it", () => {
+    expect(asksToEmptyCart("Your cart has lemon rice from Test Kitchen One. Shall I empty your cart first?")).toBe(true);
+    expect(asksToEmptyCart("Do you want me to replace the cart with this dish?")).toBe(true);
+    expect(asksToEmptyCart("Should I start a new cart?")).toBe(true);
+    expect(asksToEmptyCart("Your cart has lemon rice. Want a side?")).toBe(false);
+    expect(asksToEmptyCart("I emptied your cart.")).toBe(false);
+    for (const m of ["yes", "haan", "yes, empty it", "ok", "empty it", "clear my cart"]) expect(agreesToEmpty(m), m).toBe(true);
+    for (const m of ["no", "no, keep it", "yes?", "keep my cart"]) expect(agreesToEmpty(m), m).toBe(false);
+  });
+});
+
+describe("at most 10 of one dish", () => {
+  it("finds a count above 10 of a dish", () => {
+    expect(tooManyOfOne("15 paneer tikka")).toBe(15);
+    expect(tooManyOfOne("order 15 x dosa and 12 idli")).toBe(15);
+    expect(tooManyOfOne("I want 20 plates of biryani")).toBe(20);
+    expect(tooManyOfOne("15 biryani chahiye")).toBe(15);
+  });
+
+  it("money, time, people and counts up to 10 are not a count above the limit", () => {
+    for (const m of ["biryani under 300", "dosa in 30 minutes", "under 150 rupees", "Rs 250 pulao", "₹300 thali", "for 12 people", "300 se kam", "10 paneer biryanis", "budget 500 for biryani", "rated 45 stars", "DTEST02"]) {
+      expect(tooManyOfOne(m), m).toBeNull();
+    }
+  });
+
+  it("the note states the limit", () => {
+    expect(perDishLimitNote(15)).toBe("You asked for 15, but I can add at most 10 of one dish per order.");
+    expect(perDishLimitNote(null)).toBe("I can add at most 10 of one dish per order.");
+  });
+});
+
+describe("the chat's progress line", () => {
+  it("says what Genie is doing in words, never a tool name", () => {
+    expect(progressLine([])).toBe(THINKING);
+    expect(progressLine([{ tool: "view_cart", by: "genie" }])).toBe(THINKING);
+    expect(progressLine([{ tool: "view_cart", by: "genie" }, { tool: "search_restaurants", by: "model" }])).toBe("Searching restaurants…");
+    expect(progressLine([{ tool: "get_menu", by: "model" }])).toBe("Reading the menu…");
+    expect(progressLine([{ tool: "preview_order", by: "model" }])).toBe("Preparing your order summary…");
+    expect(progressLine([{ tool: "place_order", by: "genie" }])).toBe("Placing your order…");
+    expect(progressLine([{ tool: "something_new", by: "model" }])).toBe(THINKING);
+  });
+});

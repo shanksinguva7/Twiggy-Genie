@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, ApiError, streamTurn, type Cart, type Conversation, type GenieEvent, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
+import { progressLine } from "./progress";
 
 // The turn in progress, built from streamed events: tool calls as they start and finish,
 // and the reply text so far. The final message replaces it.
@@ -238,23 +239,36 @@ function Preview({ p, current, busy, onConfirm, onEdit }: { p: PreviewCard; curr
   );
 }
 
+// One friendly line while Genie works ("Searching restaurants…"), or the reply as it
+// streams. The tool calls themselves are in a trace that stays closed unless opened.
 function LiveTurn({ live }: { live: Live | null }) {
   const tools = live?.tools ?? [];
   return (
-    <div className="msg assistant live" aria-live="polite">
-      {live?.text ? <p>{live.text}</p> : <p className="thinking">Genie is thinking…</p>}
+    <div className="msg assistant live">
+      {live?.text ? (
+        <p aria-live="polite">{live.text}</p>
+      ) : (
+        <p className="thinking" aria-live="polite">
+          {progressLine(tools)}
+        </p>
+      )}
       {tools.length > 0 && (
-        <ol className="trace live-trace">
-          {tools.map((t, i) => (
-            <li key={i} className={t.entry && !t.entry.ok ? "bad" : ""}>
-              <div>
-                <span className={`by ${t.by}`}>{t.by === "model" ? "model" : "app"}</span> <code>{t.tool}</code>{" "}
-                {!t.entry ? <span className="muted">running…</span> : t.entry.ok ? "✓" : <span className="code">{t.entry.error_code}</span>}
-              </div>
-              {Object.keys(t.args).length > 0 && <code className="args">{JSON.stringify(t.args)}</code>}
-            </li>
-          ))}
-        </ol>
+        <details className="trace live-trace">
+          <summary>
+            {tools.length} step{tools.length === 1 ? "" : "s"} so far
+          </summary>
+          <ol>
+            {tools.map((t, i) => (
+              <li key={i} className={t.entry && !t.entry.ok ? "bad" : ""}>
+                <div>
+                  <span className={`by ${t.by}`}>{t.by === "model" ? "model" : "app"}</span> <code>{t.tool}</code>{" "}
+                  {!t.entry ? <span className="muted">running…</span> : t.entry.ok ? "✓" : <span className="code">{t.entry.error_code}</span>}
+                </div>
+                {Object.keys(t.args).length > 0 && <code className="args">{JSON.stringify(t.args)}</code>}
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   );

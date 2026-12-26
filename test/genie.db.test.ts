@@ -466,14 +466,46 @@ describe("Genie: the user picks every dish", () => {
     expect(picked.body.message.text).toBe("Added the pulao. Place this order? Say yes, or tell me what to change.");
   });
 
-  dbIt("an offer of an unseen dish, or one from another restaurant than the cart's, is refused", async () => {
+  dbIt("an offer of an unseen dish is refused", async () => {
     const { token } = await tokenFor({ diet: "veg" });
-    queue.push({ tool: "search_restaurants", args: { query: "test" } }, { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, offer(["DTEST99", "DTEST11"]), offer(["DTEST11"]), { text: "Anything else from Test Kitchen One?" });
-    const r = await say(token, "lemon rice DTEST02, and show me a side");
-    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:search_restaurants", "model:add_to_cart", "model:offer_dishes!INVALID_OFFER", "model:offer_dishes!INVALID_OFFER", "genie:view_cart"]);
-    expect(JSON.stringify(calls[3]!.prompt)).toContain("DTEST99 isn't in any search or menu result");
-    expect(JSON.stringify(calls[3]!.prompt)).toContain("DTEST11 is from another restaurant; the cart holds dishes from RTEST1");
+    queue.push({ tool: "search_restaurants", args: { query: "test" } }, offer(["DTEST99", "DTEST02"]), offer(["DTEST99"]), { text: "I couldn't find that one." });
+    const r = await say(token, "show me DTEST99");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "model:search_restaurants", "model:offer_dishes!INVALID_OFFER", "model:offer_dishes!INVALID_OFFER", "genie:view_cart"]);
+    expect(JSON.stringify(calls[2]!.prompt)).toContain("DTEST99 isn't in any search or menu result");
     expect(r.body.message.question).toBeUndefined();
+  });
+
+  dbIt("dishes from another restaurant can be offered with a cart; the cart is replaced only once the user picks one", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { text: "Added the lemon rice." });
+    await say(token, "lemon rice DTEST02");
+
+    queue.push({ tool: "search_restaurants", args: { query: "pulao" } }, offer(["DTEST11"], "Would you like the pulao?"));
+    const offered = await say(token, "actually show me pulao from somewhere else");
+    expect(toolsOf(offered)).toEqual(["genie:view_cart", "model:search_restaurants", "model:offer_dishes", "genie:view_cart"]);
+    expect(offered.body.message.text).toBe("Would you like the pulao? Picking one replaces your cart from Test Kitchen One.");
+    expect(offered.body.message.question.options).toEqual([expect.stringMatching(/^Test Veg Pulao · Test Kitchen Two/)]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("Never ask whether to empty the cart");
+    // Showing the offer changed nothing.
+    expect(offered.body.cart.lines.map((l: any) => l.dish_id)).toEqual(["DTEST02"]);
+
+    // The model adds the pick without replace_cart; the pick is what replaces the cart.
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST11", quantity: 1 } }, { tool: "preview_order" }, { text: "Veg pulao from Test Kitchen Two." });
+    const picked = await say(token, offered.body.message.question.options[0]);
+    expect(toolsOf(picked)).toEqual(["genie:view_cart", "model:add_to_cart", "model:preview_order", "genie:view_cart"]);
+    expect(picked.body.message.trace[1].args).toMatchObject({ dish_id: "DTEST11", replace_cart: true });
+    expect(picked.body.cart.lines.map((l: any) => l.dish_id)).toEqual(["DTEST11"]);
+    expect(picked.body.state).toBe("AWAITING_CONFIRMATION");
+  });
+
+  dbIt("a dish from another restaurant that the user didn't pick never replaces the cart", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { text: "Added." });
+    await say(token, "lemon rice DTEST02");
+    queue.push({ tool: "search_restaurants", args: { query: "pulao" } }, { tool: "add_to_cart", args: { dish_id: "DTEST11", quantity: 1, replace_cart: true } }, { text: "Here are options." });
+    const r = await say(token, "anything else nearby?");
+    expect(toolsOf(r)).toContain("model:add_to_cart!NOT_CHOSEN");
+    expect(r.body.cart.lines.map((l: any) => l.dish_id)).toEqual(["DTEST02"]);
   });
 
   dbIt("an offer over the user's limit is refused", async () => {
@@ -511,6 +543,86 @@ describe("Genie: the user picks every dish", () => {
     queue.push({ text: "**Test Lemon Rice** (veg_type: veg), spice_level 2, *only* Rs 300." });
     const r = await say(token, "tell me about the lemon rice");
     expect(r.body.message.text).toBe("Test Lemon Rice (veg), spice 2 of 5, only Rs 300.");
+  });
+});
+
+describe("Genie: emptying the cart and the per-dish limit", () => {
+  const dishesIn = (r: { body: any }) => r.body.cart.lines.map((l: any) => l.dish_id);
+  const withLemonRice = async (token: string) => {
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2 } }, { text: "Added." });
+    await say(token, "two lemon rice DTEST02");
+  };
+
+  dbIt('"empty my cart" empties it in code, without the model', async () => {
+    const { token } = await tokenFor();
+    await withLemonRice(token);
+    const before = calls.length;
+    const r = await say(token, "please empty my cart");
+    expect(calls.length).toBe(before);
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "genie:add_to_cart"]);
+    expect(r.body.message.trace[1].args).toEqual({ dish_id: "DTEST02", quantity: 0, mode: "set" });
+    expect(r.body).toMatchObject({ state: "BROWSING", message: { text: "Done, your cart is empty now. What would you like to order?" } });
+    expect(dishesIn(r)).toEqual([]);
+    expect((await say(token, "clear the cart")).body.message.text).toBe("Your cart is already empty. What would you like to order?");
+  });
+
+  dbIt("it works with no language model configured, and with a preview waiting", async () => {
+    const { id, token } = await tokenFor();
+    queue.push(...buildAndPreview());
+    expect((await say(token, "lemon rice DTEST02")).body.state).toBe("AWAITING_CONFIRMATION");
+    const r = await post(token, "chat", { message: "empty the cart" }, bare!);
+    expect(r.status).toBe(200);
+    expect(r.body.state).toBe("BROWSING");
+    expect(dishesIn(r)).toEqual([]);
+    const [conv] = await state.db.select().from(genieConversations).where(eq(genieConversations.userId, id));
+    expect(conv).toMatchObject({ pendingConfirmationId: null, pendingPreview: null });
+    // Anything that needs the model still answers 503 there.
+    expect((await post(token, "chat", { message: "find me a dosa" }, bare!)).status).toBe(503);
+  });
+
+  dbIt("a yes after Genie asked whether to empty the cart empties it, and the offered dishes come back", async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    await withLemonRice(token);
+    queue.push({ tool: "search_restaurants", args: { query: "pulao" } }, { tool: "offer_dishes", args: { question: "Want the pulao?", dish_ids: ["DTEST11"] } });
+    await say(token, "show me pulao elsewhere");
+    queue.push({ text: "Your cart has Test Lemon Rice from Test Kitchen One. Shall I empty your cart first?" });
+    await say(token, "what happens to my lemon rice?");
+
+    const before = calls.length;
+    const r = await say(token, "yes");
+    expect(calls.length).toBe(before);
+    expect(dishesIn(r)).toEqual([]);
+    expect(r.body.message.text).toBe("Done, your cart is empty now. Which one would you like?");
+    expect(r.body.message.question.options).toEqual([expect.stringMatching(/^Test Veg Pulao · Test Kitchen Two/)]);
+  });
+
+  dbIt('"empty my cart and ..." empties it, then the model handles the rest', async () => {
+    const { token } = await tokenFor();
+    await withLemonRice(token);
+    queue.push({ tool: "search_restaurants", args: { query: "pulao" } }, { text: "Here's the pulao." });
+    const r = await say(token, "empty my cart and find me a pulao");
+    expect(toolsOf(r)).toEqual(["genie:view_cart", "genie:add_to_cart", "genie:view_cart", "model:search_restaurants", "genie:view_cart"]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain('Current cart: {\\"empty\\":true}');
+    expect(dishesIn(r)).toEqual([]);
+  });
+
+  dbIt("asking for 15 of a dish states the limit of 10, whatever the model does", async () => {
+    const { token } = await tokenFor();
+    // The model tries 15: refused in code, before any call.
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 15 } }, { text: "Shall I add the lemon rice?" });
+    const refused = await say(token, "15 lemon rice DTEST02");
+    expect(toolsOf(refused)).toEqual(["genie:view_cart", "model:add_to_cart!QUANTITY_LIMIT", "genie:view_cart"]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("ask whether to add 10");
+    expect(refused.body.message.text).toBe("Shall I add the lemon rice? You asked for 15, but I can add at most 10 of one dish per order.");
+    expect(dishesIn(refused)).toEqual([]);
+
+    // The model quietly adds 10 and previews: the reply still says why it's 10, before the
+    // place question.
+    const other = await tokenFor();
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 10 } }, { tool: "preview_order" }, { text: "Here's your lemon rice. Say yes to place it." });
+    const capped = await say(other.token, "15 lemon rice DTEST02");
+    expect(capped.body.state).toBe("AWAITING_CONFIRMATION");
+    expect(capped.body.message.text).toBe("Here's your lemon rice. You asked for 15, but I can add at most 10 of one dish per order. Place this order? Say yes, or tell me what to change.");
   });
 });
 
