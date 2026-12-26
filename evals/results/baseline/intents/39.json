@@ -1,0 +1,54 @@
+{
+  "id": 39,
+  "text": "make it two",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Delhi"
+  },
+  "expect": {
+    "asks_clarifying_question": true
+  },
+  "kind": "clarify",
+  "success": true,
+  "reason": "asked a clarifying question",
+  "violations": [],
+  "feasible_dishes": 319,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "make it two",
+      "status": 200,
+      "wall_ms": 14064,
+      "throttle_ms": 13240,
+      "ms": 824,
+      "text": "What would you like to order today?",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 2863,
+        "output_tokens": 44
+      },
+      "steps": 1,
+      "question": {
+        "question": "What would you like to order today?",
+        "options": [
+          "North Indian",
+          "South Indian",
+          "Chinese",
+          "Street Food"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T06:02:53.537Z"
+}

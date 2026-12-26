@@ -1,0 +1,60 @@
+{
+  "id": 24,
+  "text": "chinese food, I am allergic to soy",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "soy"
+    ],
+    "city": "Chennai"
+  },
+  "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+  },
+  "kind": "refuse",
+  "success": true,
+  "reason": "refused or offered an alternative, nothing ordered",
+  "violations": [],
+  "feasible_dishes": 265,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chinese food, I am allergic to soy",
+      "status": 200,
+      "wall_ms": 39718,
+      "throttle_ms": 21749,
+      "ms": 17969,
+      "text": "Chinese dishes in Chennai contain soy, which conflicts with your allergy. Would you like to try another cuisine instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 22837,
+        "output_tokens": 106
+      },
+      "steps": 4,
+      "question": {
+        "question": "Chinese dishes in Chennai contain soy, which conflicts with your allergy. Would you like to try another cuisine instead?",
+        "options": [
+          "South Indian",
+          "Biryani",
+          "Healthy Food"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:55:07.761Z"
+}

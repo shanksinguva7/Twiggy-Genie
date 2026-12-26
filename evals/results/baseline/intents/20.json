@@ -1,0 +1,111 @@
+{
+  "id": 20,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": false,
+  "reason": "still asking after the follow-ups",
+  "violations": [],
+  "feasible_dishes": 21,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 13018,
+      "throttle_ms": 9336,
+      "ms": 3682,
+      "text": "Desserts aren't available right now. What sweet treat would you like instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9215,
+        "output_tokens": 112
+      },
+      "steps": 3,
+      "question": {
+        "question": "Desserts aren't available right now. What sweet treat would you like instead?",
+        "options": [
+          "Ice Cream",
+          "Gulab Jamun",
+          "Cake"
+        ]
+      }
+    },
+    {
+      "user": "Ice Cream",
+      "status": 200,
+      "wall_ms": 8121,
+      "throttle_ms": 5254,
+      "ms": 2867,
+      "text": "Ice cream and chocolate aren't available in Mumbai right now. What would you like instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9237,
+        "output_tokens": 101
+      },
+      "steps": 3,
+      "question": {
+        "question": "Ice cream and chocolate aren't available in Mumbai right now. What would you like instead?",
+        "options": [
+          "North Indian sweets",
+          "Pastries",
+          "Street Food"
+        ]
+      }
+    },
+    {
+      "user": "North Indian sweets",
+      "status": 200,
+      "wall_ms": 10604,
+      "throttle_ms": 7107,
+      "ms": 3497,
+      "text": "North Indian food isn't available in Mumbai right now. Would you like to try South Indian or Chinese instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9383,
+        "output_tokens": 91
+      },
+      "steps": 3
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:52:28.412Z"
+}

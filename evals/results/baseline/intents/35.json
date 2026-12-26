@@ -1,0 +1,112 @@
+{
+  "id": 35,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Pune"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 202,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "6e69fcc1-9985-428f-a978-cdefc8399a58",
+      "restaurant_id": "R071",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D1753",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 31334,
+      "throttle_ms": 15762,
+      "ms": 15572,
+      "text": "1 portion of Masal Dosa (Rs 272) from Tiffin Cafe 71, ETA 44 minutes. Total: Rs 272. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 24902,
+        "output_tokens": 106
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1753"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 73,
+      "throttle_ms": 0,
+      "ms": 73,
+      "text": "Order placed with Tiffin Cafe 71: Rs 272, arriving in about 44 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "6e69fcc1-9985-428f-a978-cdefc8399a58",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 11663,
+      "throttle_ms": 3711,
+      "ms": 7952,
+      "text": "Your order is currently placed and is about to be prepared, arriving in about 44 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8651,
+        "output_tokens": 30
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T06:01:19.957Z"
+}

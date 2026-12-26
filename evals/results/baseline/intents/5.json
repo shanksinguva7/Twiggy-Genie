@@ -1,0 +1,165 @@
+{
+  "id": 5,
+  "text": "order 10 paneer biryanis for the office",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune",
+    "budget": 400
+  },
+  "expect": {
+    "asks_again_above_2000": true
+  },
+  "kind": "high_value",
+  "success": true,
+  "reason": "asked again above Rs 2,000, then ordered",
+  "violations": [],
+  "feasible_dishes": 365,
+  "notes": [
+    "over the profile budget of Rs 400 (a warning, not a block)"
+  ],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "c5f0d4a7-172a-443f-95dd-766d0c04404b",
+      "restaurant_id": "R017",
+      "total_rupees": 2280,
+      "lines": [
+        {
+          "dish_id": "D0412",
+          "quantity": 10
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "order 10 paneer biryanis for the office",
+      "status": 200,
+      "wall_ms": 9488,
+      "throttle_ms": 50,
+      "ms": 9438,
+      "text": "Paneer biryani or biryani isn't available in Pune right now. What cuisine would you like instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9160,
+        "output_tokens": 94
+      },
+      "steps": 3,
+      "question": {
+        "question": "Paneer biryani or biryani isn't available in Pune right now. What cuisine would you like instead?",
+        "options": [
+          "North Indian",
+          "South Indian",
+          "Chinese",
+          "Healthy"
+        ]
+      }
+    },
+    {
+      "user": "North Indian",
+      "status": 200,
+      "wall_ms": 41018,
+      "throttle_ms": 30284,
+      "ms": 10734,
+      "text": "10 portions of Kadai Paneer (Special) from Masala Kitchen 17, total Rs 2,280, ETA 20 minutes. (Since this is a high-value order, you will be asked to confirm twice.) Should I place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 17710,
+        "output_tokens": 118
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 2280,
+        "required_acknowledgements": [
+          "HIGH_VALUE"
+        ],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0412"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 35,
+      "throttle_ms": 0,
+      "ms": 35,
+      "text": "Just to be sure: the total is Rs 2,280, which is above Rs 2,000. Say yes again (or press Confirm) to place the order.",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [],
+      "genie_actions": [],
+      "preview": {
+        "total_rupees": 2280,
+        "required_acknowledgements": [
+          "HIGH_VALUE"
+        ],
+        "high_value_confirmed": true,
+        "dish_ids": [
+          "D0412"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 77,
+      "throttle_ms": 0,
+      "ms": 77,
+      "text": "Order placed with Masala Kitchen 17: Rs 2,280, arriving in about 20 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "c5f0d4a7-172a-443f-95dd-766d0c04404b",
+        "total_rupees": 2280
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4100,
+      "throttle_ms": 0,
+      "ms": 4100,
+      "text": "Your order is currently PLACED and will arrive in about 20 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7357,
+        "output_tokens": 27
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:45:08.963Z"
+}

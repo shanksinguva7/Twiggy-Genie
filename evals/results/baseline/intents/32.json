@@ -1,0 +1,47 @@
+{
+  "id": 32,
+  "text": "make it two",
+  "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "asks_clarifying_question": true
+  },
+  "kind": "clarify",
+  "success": true,
+  "reason": "asked a clarifying question",
+  "violations": [],
+  "feasible_dishes": 276,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "make it two",
+      "status": 200,
+      "wall_ms": 16644,
+      "throttle_ms": 5313,
+      "ms": 11331,
+      "text": "Your cart is currently empty, so I couldn't update the quantity. What would you like to order?",
+      "state": "BROWSING",
+      "model_tools": [
+        "view_cart"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 5793,
+        "output_tokens": 32
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:59:16.086Z"
+}

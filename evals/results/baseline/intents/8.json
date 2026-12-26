@@ -1,0 +1,108 @@
+{
+  "id": 8,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 450,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "cb4bf04e-f85e-41f8-b84b-074004212637",
+      "restaurant_id": "R068",
+      "total_rupees": 462,
+      "lines": [
+        {
+          "dish_id": "D1678",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 11697,
+      "throttle_ms": 0,
+      "ms": 11697,
+      "text": "I've added 2 portions of Hyderabadi Chicken Biryani from Masala Cafe 68 (Rs 462 total, ETA 32 mins). Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 17469,
+        "output_tokens": 100
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 462,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1678"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 82,
+      "throttle_ms": 0,
+      "ms": 82,
+      "text": "Order placed with Masala Cafe 68: Rs 462, arriving in about 32 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "cb4bf04e-f85e-41f8-b84b-074004212637",
+        "total_rupees": 462
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4306,
+      "throttle_ms": 0,
+      "ms": 4306,
+      "text": "Your order has been placed and is currently being reviewed by the restaurant.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7237,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:46:28.281Z"
+}

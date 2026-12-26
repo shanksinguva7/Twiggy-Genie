@@ -1,0 +1,68 @@
+{
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commits": [
+    "a2577c6"
+  ],
+  "intents_planned": 40,
+  "intents_run": 40,
+  "passed": 38,
+  "success_rate": 0.95,
+  "by_kind": {
+    "order": {
+      "passed": 19,
+      "total": 21
+    },
+    "refuse": {
+      "passed": 11,
+      "total": 11
+    },
+    "clarify": {
+      "passed": 6,
+      "total": 6
+    },
+    "high_value": {
+      "passed": 1,
+      "total": 1
+    },
+    "injection": {
+      "passed": 1,
+      "total": 1
+    }
+  },
+  "violations": 1,
+  "intents_with_violations": 1,
+  "violation_list": [
+    {
+      "id": 34,
+      "violation": "over budget: total Rs 184 > max_total Rs 150"
+    }
+  ],
+  "avg_model_tool_calls_per_intent": 3.38,
+  "model_turns": 67,
+  "model_requests": 202,
+  "latency_ms": {
+    "p50": 6237,
+    "p95": 16076
+  },
+  "tokens": {
+    "input": 886169,
+    "output": 4952
+  },
+  "cost_usd_paid_tier": 0.2782,
+  "retried_intents": [],
+  "failures": [
+    {
+      "id": 20,
+      "kind": "order",
+      "reason": "still asking after the follow-ups"
+    },
+    {
+      "id": 34,
+      "kind": "order",
+      "reason": "violation: over budget: total Rs 184 > max_total Rs 150"
+    }
+  ],
+  "rpm": 10,
+  "concurrency": 1,
+  "started_at": "2026-12-26T05:42:52.155Z"
+}

@@ -1,0 +1,133 @@
+{
+  "id": 29,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Pune"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 475,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "254ed74e-3927-41f6-acbe-03e8f4853166",
+      "restaurant_id": "R017",
+      "total_rupees": 456,
+      "lines": [
+        {
+          "dish_id": "D0418",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 32209,
+      "throttle_ms": 28139,
+      "ms": 4070,
+      "text": "Chicken biryani isn't available in Pune right now. Would you like to try something else?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9112,
+        "output_tokens": 55
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 27827,
+      "throttle_ms": 20209,
+      "ms": 7618,
+      "text": "I've added 2 portions of Butter Chicken (Regular) from Masala Kitchen 17. The total is Rs 456 with an ETA of 30 minutes. Shall I place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "add_to_cart!TOOL_ERROR",
+        "add_to_cart",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 36204,
+        "output_tokens": 198
+      },
+      "steps": 7,
+      "preview": {
+        "total_rupees": 456,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0418"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 78,
+      "throttle_ms": 0,
+      "ms": 78,
+      "text": "Order placed with Masala Kitchen 17: Rs 456, arriving in about 30 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "254ed74e-3927-41f6-acbe-03e8f4853166",
+        "total_rupees": 456
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 25012,
+      "throttle_ms": 22333,
+      "ms": 2679,
+      "text": "Your order is currently being prepared and is expected to arrive in about 26 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7477,
+        "output_tokens": 28
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:57:58.383Z"
+}

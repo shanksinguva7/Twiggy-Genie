@@ -1,0 +1,111 @@
+{
+  "id": 30,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Chennai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 111,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "0fb67ae3-ab3e-4c38-9c53-030bc86ba8bb",
+      "restaurant_id": "R006",
+      "total_rupees": 405,
+      "lines": [
+        {
+          "dish_id": "D0139",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 26926,
+      "throttle_ms": 10973,
+      "ms": 15953,
+      "text": "1 portion of Millet Khichdi (Regular) from Sweet House 6. Total: Rs 405. ETA: 36 minutes. Say yes to place the order, or let me know what to change!",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 23426,
+        "output_tokens": 100
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 405,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0139"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 65,
+      "throttle_ms": 0,
+      "ms": 65,
+      "text": "Order placed with Sweet House 6: Rs 405, arriving in about 36 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "0fb67ae3-ab3e-4c38-9c53-030bc86ba8bb",
+        "total_rupees": 405
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7296,
+      "throttle_ms": 0,
+      "ms": 7296,
+      "text": "Your order status is PLACED, arriving in about 36 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8408,
+        "output_tokens": 26
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:58:32.725Z"
+}

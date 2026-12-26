@@ -1,0 +1,111 @@
+{
+  "id": 27,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Delhi"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 89,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "5afc5720-f4ca-4e50-b1e9-6cf14c6f4826",
+      "restaurant_id": "R111",
+      "total_rupees": 126,
+      "lines": [
+        {
+          "dish_id": "D2766",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 29167,
+      "throttle_ms": 20158,
+      "ms": 9009,
+      "text": "I have added 1 portion of Fruit Custard (Large) from Sweet Co 111. Total is Rs 126 and ETA is 29 minutes. Should I place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16114,
+        "output_tokens": 111
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 126,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2766"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 103,
+      "throttle_ms": 0,
+      "ms": 103,
+      "text": "Order placed with Sweet Co 111: Rs 126, arriving in about 29 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "5afc5720-f4ca-4e50-b1e9-6cf14c6f4826",
+        "total_rupees": 126
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 11529,
+      "throttle_ms": 9402,
+      "ms": 2127,
+      "text": "Your order status is ACCEPTED, and it is expected to arrive in about 28 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 6854,
+        "output_tokens": 30
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:56:09.544Z"
+}

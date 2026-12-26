@@ -1,0 +1,112 @@
+{
+  "id": 7,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 169,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "69076f61-1a1a-4efc-a9d6-f799cb9ecbf7",
+      "restaurant_id": "R049",
+      "total_rupees": 184,
+      "lines": [
+        {
+          "dish_id": "D1203",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 40982,
+      "throttle_ms": 24906,
+      "ms": 16076,
+      "text": "1 portion of Chole Bhature from Chaat House 49. Total is Rs 184 and the ETA is 51 minutes. Shall I place your order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 24849,
+        "output_tokens": 99
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 184,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1203"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 91,
+      "throttle_ms": 0,
+      "ms": 91,
+      "text": "Order placed with Chaat House 49: Rs 184, arriving in about 51 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "69076f61-1a1a-4efc-a9d6-f799cb9ecbf7",
+        "total_rupees": 184
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 8214,
+      "throttle_ms": 0,
+      "ms": 8214,
+      "text": "Your order has been placed and is currently PLACED. Estimated delivery time is 51 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8637,
+        "output_tokens": 31
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:46:12.144Z"
+}

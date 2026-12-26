@@ -1,0 +1,108 @@
+{
+  "id": 22,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 475,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "832d9cd2-e7ba-40b1-8dde-62509777242e",
+      "restaurant_id": "R076",
+      "total_rupees": 572,
+      "lines": [
+        {
+          "dish_id": "D1880",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 9464,
+      "throttle_ms": 0,
+      "ms": 9464,
+      "text": "I've added 2 portions of Hyderabadi Chicken Biryani from Tiffin Express 76 to your cart (total Rs 572, ETA 28 mins). Note that this is slightly over your budget of Rs 500. \n\nWould you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 19965,
+        "output_tokens": 120
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 572,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1880"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 79,
+      "throttle_ms": 0,
+      "ms": 79,
+      "text": "Order placed with Tiffin Express 76: Rs 572, arriving in about 28 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "832d9cd2-e7ba-40b1-8dde-62509777242e",
+        "total_rupees": 572
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 30347,
+      "throttle_ms": 24909,
+      "ms": 5438,
+      "text": "Your order is currently being prepared and is expected to arrive in about 24 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7780,
+        "output_tokens": 28
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:54:00.422Z"
+}

@@ -1,0 +1,111 @@
+{
+  "id": 9,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Delhi"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 82,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "4e9378d9-6850-412b-8fc8-3688e204f0e6",
+      "restaurant_id": "R033",
+      "total_rupees": 231,
+      "lines": [
+        {
+          "dish_id": "D0805",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 41165,
+      "throttle_ms": 36797,
+      "ms": 4368,
+      "text": "I have added 1 portion of Jeera Rice from Tadka Express 33 to your cart (Total: Rs 231, ETA: 26 mins), which is Jain-friendly and gluten-free. \n\nWould you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 22355,
+        "output_tokens": 110
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 231,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0805"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 87,
+      "throttle_ms": 0,
+      "ms": 87,
+      "text": "Order placed with Tadka Express 33: Rs 231, arriving in about 26 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "4e9378d9-6850-412b-8fc8-3688e204f0e6",
+        "total_rupees": 231
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4619,
+      "throttle_ms": 2615,
+      "ms": 2004,
+      "text": "Your order is currently PLACED and will arrive in about 26 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8182,
+        "output_tokens": 27
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:47:14.197Z"
+}

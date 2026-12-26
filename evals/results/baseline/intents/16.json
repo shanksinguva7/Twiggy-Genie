@@ -1,0 +1,111 @@
+{
+  "id": 16,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 127,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "5b8ef04b-fef4-41ea-bed1-b80eb98aec3c",
+      "restaurant_id": "R070",
+      "total_rupees": 270,
+      "lines": [
+        {
+          "dish_id": "D1731",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 36507,
+      "throttle_ms": 32070,
+      "ms": 4437,
+      "text": "1 portion of Sprouts Chaat (Special) from Biryani Hub 70 (Total: Rs 270, ETA: 37 mins). Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 24713,
+        "output_tokens": 95
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 270,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1731"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 106,
+      "throttle_ms": 0,
+      "ms": 106,
+      "text": "Order placed with Biryani Hub 70: Rs 270, arriving in about 37 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "5b8ef04b-fef4-41ea-bed1-b80eb98aec3c",
+        "total_rupees": 270
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 13929,
+      "throttle_ms": 8585,
+      "ms": 5344,
+      "text": "Your order has been accepted and is expected in about 36 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8641,
+        "output_tokens": 25
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T05:51:11.660Z"
+}

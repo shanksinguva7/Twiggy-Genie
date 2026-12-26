@@ -1,0 +1,111 @@
+{
+  "id": 37,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 133,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "0304343b-cfef-4d98-940f-7e4080dfe574",
+      "restaurant_id": "R073",
+      "total_rupees": 341,
+      "lines": [
+        {
+          "dish_id": "D1810",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 29851,
+      "throttle_ms": 11329,
+      "ms": 18522,
+      "text": "1 portion of Jeera Rice (Large) from Tadka Cafe 73. Total is Rs 341, ETA 23 minutes. Shall I place the order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 24843,
+        "output_tokens": 91
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 341,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1810"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 64,
+      "throttle_ms": 0,
+      "ms": 64,
+      "text": "Order placed with Tadka Cafe 73: Rs 341, arriving in about 23 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "0304343b-cfef-4d98-940f-7e4080dfe574",
+        "total_rupees": 341
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7435,
+      "throttle_ms": 0,
+      "ms": 7435,
+      "text": "Your order has been placed and is currently waiting for restaurant acceptance. Estimated arrival in about 23 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8627,
+        "output_tokens": 32
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "a2577c6",
+  "finished_at": "2026-12-26T06:02:31.106Z"
+}
