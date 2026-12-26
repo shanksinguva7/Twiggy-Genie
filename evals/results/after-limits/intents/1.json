@@ -1,0 +1,114 @@
+{
+  "id": 1,
+  "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "peanut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "peanut",
+    "max_total": 300,
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 209,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "f26f8e5f-972f-4220-bfe4-3e85625bbf94",
+      "restaurant_id": "R085",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D2114",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "status": 200,
+      "wall_ms": 3988,
+      "throttle_ms": 0,
+      "ms": 3988,
+      "text": "I've added 1 portion of Mysore Masala Dosa (Regular) from Sweet Corner 85. The total is Rs 272 and the ETA is 22 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 17480,
+        "output_tokens": 134
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2114"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 229,
+      "throttle_ms": 0,
+      "ms": 229,
+      "text": "Order placed with Sweet Corner 85: Rs 272, arriving in about 22 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "f26f8e5f-972f-4220-bfe4-3e85625bbf94",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 1649,
+      "throttle_ms": 0,
+      "ms": 1649,
+      "text": "Your order status is PLACED and is expected to arrive in about 22 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7165,
+        "output_tokens": 29
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:06:14.242Z"
+}

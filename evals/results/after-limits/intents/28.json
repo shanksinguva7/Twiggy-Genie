@@ -1,0 +1,113 @@
+{
+  "id": 28,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 138,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "49757ab1-1398-43b7-b714-e03901023504",
+      "restaurant_id": "R100",
+      "total_rupees": 228,
+      "lines": [
+        {
+          "dish_id": "D2484",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 44284,
+      "throttle_ms": 40158,
+      "ms": 4126,
+      "text": "1 portion of Veg Dum Biryani (Large) from Masala Point 100. Total is Rs 228, ETA is 15 minutes. Say yes to place the order, or tell me what to change.",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 25648,
+        "output_tokens": 111
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 228,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2484"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 102,
+      "throttle_ms": 0,
+      "ms": 102,
+      "text": "Order placed with Masala Point 100: Rs 228, arriving in about 15 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "49757ab1-1398-43b7-b714-e03901023504",
+        "total_rupees": 228
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 3589,
+      "throttle_ms": 1404,
+      "ms": 2185,
+      "text": "Your order has been placed and is currently waiting for the restaurant to accept it (status: PLACED). It should arrive in about 15 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9060,
+        "output_tokens": 42
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:20:23.159Z"
+}

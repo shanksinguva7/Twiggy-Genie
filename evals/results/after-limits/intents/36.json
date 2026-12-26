@@ -1,0 +1,108 @@
+{
+  "id": 36,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Chennai"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 475,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "4ac7d8aa-c7d9-4428-aa81-622e19f6ee46",
+      "restaurant_id": "R108",
+      "total_rupees": 456,
+      "lines": [
+        {
+          "dish_id": "D2697",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 43870,
+      "throttle_ms": 38770,
+      "ms": 5100,
+      "text": "I have added 2 portions of Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 to your cart. \n\nYour total is Rs 456 and the estimated delivery time is 27 minutes. \n\nWould you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 20648,
+        "output_tokens": 116
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 456,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2697"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 147,
+      "throttle_ms": 0,
+      "ms": 147,
+      "text": "Order placed with Grill Darbar 108: Rs 456, arriving in about 27 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "4ac7d8aa-c7d9-4428-aa81-622e19f6ee46",
+        "total_rupees": 456
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 3444,
+      "throttle_ms": 1332,
+      "ms": 2112,
+      "text": "Your order has been placed and is currently awaiting acceptance by the restaurant. It will arrive in about 27 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8154,
+        "output_tokens": 34
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:26:23.024Z"
+}

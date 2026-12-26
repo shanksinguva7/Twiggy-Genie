@@ -1,0 +1,112 @@
+{
+  "id": 37,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 133,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "c2d8c1fc-08e9-4fe6-87d4-42bb43dd82b0",
+      "restaurant_id": "R025",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D0606",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 12572,
+      "throttle_ms": 7970,
+      "ms": 4602,
+      "text": "I have added 1 portion of Jeera Rice from Dosa Co 25 for Rs 272, arriving in 24 minutes. \n\nWould you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 25551,
+        "output_tokens": 95
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0606"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 137,
+      "throttle_ms": 0,
+      "ms": 137,
+      "text": "Order placed with Dosa Co 25: Rs 272, arriving in about 24 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "c2d8c1fc-08e9-4fe6-87d4-42bb43dd82b0",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 37985,
+      "throttle_ms": 35667,
+      "ms": 2318,
+      "text": "Your order from Dosa Co 25 is currently preparing and will arrive in about 18 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8978,
+        "output_tokens": 32
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:27:13.800Z"
+}

@@ -1,0 +1,112 @@
+{
+  "id": 23,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Pune"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 105,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "0aa4d549-ed19-4c2b-8a9a-dcb32b661b5a",
+      "restaurant_id": "R029",
+      "total_rupees": 228,
+      "lines": [
+        {
+          "dish_id": "D0707",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 43178,
+      "throttle_ms": 31657,
+      "ms": 11521,
+      "text": "I've added 1 portion of Idli Sambar from Tadka Junction 29 for Rs 228 (ETA 33 mins). Shall I place the order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 25505,
+        "output_tokens": 93
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 228,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0707"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 195,
+      "throttle_ms": 0,
+      "ms": 195,
+      "text": "Order placed with Tadka Junction 29: Rs 228, arriving in about 33 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "0aa4d549-ed19-4c2b-8a9a-dcb32b661b5a",
+        "total_rupees": 228
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 5532,
+      "throttle_ms": 3618,
+      "ms": 1914,
+      "text": "Your order has been placed and is currently waiting for the restaurant to accept it, with about 33 minutes remaining.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8966,
+        "output_tokens": 34
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:18:20.620Z"
+}

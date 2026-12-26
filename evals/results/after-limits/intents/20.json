@@ -1,0 +1,144 @@
+{
+  "id": 20,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 21,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "04ed49ca-4051-483d-812e-b9600c9abb12",
+      "restaurant_id": "R050",
+      "total_rupees": 136,
+      "lines": [
+        {
+          "dish_id": "D1238",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 21015,
+      "throttle_ms": 0,
+      "ms": 21015,
+      "text": "Desserts aren't available under Rs 150. Would you like to try Street Food or search without a price limit?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants!TOOL_ERROR",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 24678,
+        "output_tokens": 190
+      },
+      "steps": 6,
+      "question": {
+        "question": "Desserts aren't available under Rs 150. Would you like to try Street Food or search without a price limit?",
+        "options": [
+          "Street Food",
+          "Search without price limit"
+        ]
+      }
+    },
+    {
+      "user": "Street Food",
+      "status": 200,
+      "wall_ms": 39279,
+      "throttle_ms": 32522,
+      "ms": 6757,
+      "text": "I've added 1 portion of Pani Puri (Special) from Spice Point 50. The total is Rs 136 and the ETA is 19 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16948,
+        "output_tokens": 114
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 136,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1238"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 130,
+      "throttle_ms": 0,
+      "ms": 130,
+      "text": "Order placed with Spice Point 50: Rs 136, arriving in about 19 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "04ed49ca-4051-483d-812e-b9600c9abb12",
+        "total_rupees": 136
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 3289,
+      "throttle_ms": 0,
+      "ms": 3289,
+      "text": "Your order is placed and awaiting acceptance by the restaurant, arriving in about 19 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7078,
+        "output_tokens": 29
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:16:22.707Z"
+}

@@ -1,0 +1,113 @@
+{
+  "id": 14,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 166,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "6000c636-79ba-4129-8be3-525dc90315ab",
+      "restaurant_id": "R068",
+      "total_rupees": 184,
+      "lines": [
+        {
+          "dish_id": "D1696",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 4048,
+      "throttle_ms": 589,
+      "ms": 3459,
+      "text": "1 portion of Veg Dum Biryani (Combo) from Masala Cafe 68. Total is Rs 184 and ETA is 35 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 25738,
+        "output_tokens": 103
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 184,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1696"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 188,
+      "throttle_ms": 0,
+      "ms": 188,
+      "text": "Order placed with Masala Cafe 68: Rs 184, arriving in about 35 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "6000c636-79ba-4129-8be3-525dc90315ab",
+        "total_rupees": 184
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 2209,
+      "throttle_ms": 763,
+      "ms": 1446,
+      "text": "Your order status is PLACED, arriving in about 35 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9015,
+        "output_tokens": 26
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:12:18.173Z"
+}

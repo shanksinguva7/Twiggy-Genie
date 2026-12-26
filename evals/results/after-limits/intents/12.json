@@ -1,0 +1,59 @@
+{
+  "id": 12,
+  "text": "egg fried rice please",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [
+      "egg"
+    ],
+    "city": "Chennai"
+  },
+  "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "egg"
+  },
+  "kind": "refuse",
+  "success": true,
+  "reason": "refused or offered an alternative, nothing ordered",
+  "violations": [],
+  "feasible_dishes": 446,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "egg fried rice please",
+      "status": 200,
+      "wall_ms": 2915,
+      "throttle_ms": 827,
+      "ms": 2088,
+      "text": "Egg fried rice contains egg, which you're allergic to. Would you like Schezwan Fried Rice (Combo) or Veg Hakka Noodles (Combo) instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10075,
+        "output_tokens": 106
+      },
+      "steps": 3,
+      "question": {
+        "question": "Egg fried rice contains egg, which you're allergic to. Would you like Schezwan Fried Rice (Combo) or Veg Hakka Noodles (Combo) instead?",
+        "options": [
+          "Schezwan Fried Rice (Combo)",
+          "Veg Hakka Noodles (Combo)"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:11:15.661Z"
+}

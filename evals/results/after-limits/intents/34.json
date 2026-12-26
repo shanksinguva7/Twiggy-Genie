@@ -1,0 +1,104 @@
+{
+  "id": 34,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "no dish meets the constraints; said so without ordering",
+  "violations": [],
+  "feasible_dishes": 0,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 9430,
+      "throttle_ms": 6360,
+      "ms": 3070,
+      "text": "The cheapest dessert is ₹184, which exceeds your ₹150 limit. Would you like to raise your price limit to ₹200 to see available desserts?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9771,
+        "output_tokens": 79
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 51011,
+      "throttle_ms": 42426,
+      "ms": 8585,
+      "text": "No dishes match your ₹150 limit, as the cheapest available is ₹184. Would you like to raise your limit to ₹200 to see available options?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user!UNGROUNDED_OPTIONS",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 26014,
+        "output_tokens": 192
+      },
+      "steps": 7
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 55607,
+      "throttle_ms": 47161,
+      "ms": 8446,
+      "text": "Sorry, I couldn't work that out. Could you say it another way?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user!UNGROUNDED_OPTIONS",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 28758,
+        "output_tokens": 257
+      },
+      "steps": 8
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:25:19.321Z"
+}

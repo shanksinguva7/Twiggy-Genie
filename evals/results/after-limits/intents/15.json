@@ -1,0 +1,140 @@
+{
+  "id": 15,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 450,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "1507c3a6-de5f-4c06-8bad-e72f2789a7ff",
+      "restaurant_id": "R021",
+      "total_rupees": 184,
+      "lines": [
+        {
+          "dish_id": "D0516",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 53356,
+      "throttle_ms": 48967,
+      "ms": 4389,
+      "text": "Chicken biryani isn't available in Delhi. Would you like one of these non-veg dishes instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 18475,
+        "output_tokens": 106
+      },
+      "steps": 4,
+      "question": {
+        "question": "Chicken biryani isn't available in Delhi. Would you like one of these non-veg dishes instead?",
+        "options": [
+          "Chicken Kathi Roll",
+          "Kung Pao Chicken",
+          "Fish Fry (Special)"
+        ]
+      }
+    },
+    {
+      "user": "Chicken Kathi Roll",
+      "status": 200,
+      "wall_ms": 5670,
+      "throttle_ms": 803,
+      "ms": 4867,
+      "text": "I have added 2 portions of Chicken Kathi Roll (Special) from Dosa Cafe 21 (total Rs 184, ETA 21 minutes). Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 23250,
+        "output_tokens": 101
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 184,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0516"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 145,
+      "throttle_ms": 0,
+      "ms": 145,
+      "text": "Order placed with Dosa Cafe 21: Rs 184, arriving in about 21 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "1507c3a6-de5f-4c06-8bad-e72f2789a7ff",
+        "total_rupees": 184
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 1968,
+      "throttle_ms": 0,
+      "ms": 1968,
+      "text": "Your order has been placed and is currently in PLACED status, arriving in about 21 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9012,
+        "output_tokens": 32
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:13:19.416Z"
+}

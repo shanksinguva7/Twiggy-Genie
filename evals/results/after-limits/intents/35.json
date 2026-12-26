@@ -1,0 +1,113 @@
+{
+  "id": 35,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Pune"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 202,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "9e446dcf-7414-443d-b8e7-7c9854bfd639",
+      "restaurant_id": "R017",
+      "total_rupees": 228,
+      "lines": [
+        {
+          "dish_id": "D0410",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 10331,
+      "throttle_ms": 5310,
+      "ms": 5021,
+      "text": "1 portion of Chole Bhature (Combo) from Masala Kitchen 17, total Rs 228, ETA 30 minutes. Say yes to place the order.",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 25699,
+        "output_tokens": 100
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 228,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0410"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 105,
+      "throttle_ms": 0,
+      "ms": 105,
+      "text": "Order placed with Masala Kitchen 17: Rs 228, arriving in about 30 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "9e446dcf-7414-443d-b8e7-7c9854bfd639",
+        "total_rupees": 228
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 5655,
+      "throttle_ms": 3250,
+      "ms": 2405,
+      "text": "Your order has been placed and is waiting for the restaurant to accept it. It will arrive in about 30 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8989,
+        "output_tokens": 35
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:25:35.488Z"
+}

@@ -1,0 +1,110 @@
+{
+  "id": 2,
+  "text": "get me a light jain lunch",
+  "profile": {
+    "diet": "jain",
+    "allergens": [],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 114,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "002d47c8-11c0-4e35-a827-d03ab66e37b9",
+      "restaurant_id": "R074",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D1833",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "get me a light jain lunch",
+      "status": 200,
+      "wall_ms": 55704,
+      "throttle_ms": 50491,
+      "ms": 5213,
+      "text": "1 portion of Idli Sambar (Regular) from Desi Kitchen 74. Total is Rs 272, ETA 38 minutes. Shall I place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 23113,
+        "output_tokens": 107
+      },
+      "steps": 5,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1833"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 136,
+      "throttle_ms": 0,
+      "ms": 136,
+      "text": "Order placed with Desi Kitchen 74: Rs 272, arriving in about 38 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "002d47c8-11c0-4e35-a827-d03ab66e37b9",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 2128,
+      "throttle_ms": 0,
+      "ms": 2128,
+      "text": "Your order is currently placed and will be prepared soon, arriving in about 38 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7774,
+        "output_tokens": 29
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:07:12.312Z"
+}

@@ -1,0 +1,112 @@
+{
+  "id": 13,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 77,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "20a36760-afd8-4694-ac8b-3a4855f1fa80",
+      "restaurant_id": "R007",
+      "total_rupees": 148,
+      "lines": [
+        {
+          "dish_id": "D0169",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 5110,
+      "throttle_ms": 2069,
+      "ms": 3041,
+      "text": "1 portion of Gulab Jamun (Regular) from Dosa Junction 7. Total: Rs 148. ETA: 21 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 19557,
+        "output_tokens": 103
+      },
+      "steps": 4,
+      "preview": {
+        "total_rupees": 148,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0169"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 118,
+      "throttle_ms": 0,
+      "ms": 118,
+      "text": "Order placed with Dosa Junction 7: Rs 148, arriving in about 21 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "20a36760-afd8-4694-ac8b-3a4855f1fa80",
+        "total_rupees": 148
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 50657,
+      "throttle_ms": 48613,
+      "ms": 2044,
+      "text": "Your order is currently being prepared and will arrive in about 12 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 7768,
+        "output_tokens": 26
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "5ae4bf7",
+  "finished_at": "2026-12-26T11:12:11.632Z"
+}
