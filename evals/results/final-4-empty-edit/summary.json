@@ -1,0 +1,36 @@
+{
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commits": [
+    "8be9ed4"
+  ],
+  "intents_planned": 3,
+  "intents_run": 3,
+  "passed": 3,
+  "success_rate": 1,
+  "by_kind": {
+    "clarify": {
+      "passed": 3,
+      "total": 3
+    }
+  },
+  "violations": 0,
+  "intents_with_violations": 0,
+  "violation_list": [],
+  "avg_model_tool_calls_per_intent": 1,
+  "model_turns": 3,
+  "model_requests": 6,
+  "latency_ms": {
+    "p50": 7691,
+    "p95": 7747
+  },
+  "tokens": {
+    "input": 22173,
+    "output": 95
+  },
+  "cost_usd_paid_tier": 0.0069,
+  "retried_intents": [],
+  "failures": [],
+  "rpm": 10,
+  "concurrency": 1,
+  "started_at": "2026-12-27T10:47:41.764Z"
+}

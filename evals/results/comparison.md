@@ -54,3 +54,9 @@ Notes on the `final-4` run:
 - The input was the same as in `final-3`: 7,391 prompt tokens on each of those turns in both runs. So the difference is the model's output on identical input, not the code. Across all recorded runs, "make it two" has failed 5 times in 27 attempts, 3 of them in this run. It is not fixed.
 - Every order, refusal, high-value and injection intent passed, #5 and #29 among them.
 
+Rerun of #11, #18 and #32 after the fix (`final-4-empty-edit`, at 8be9ed4, clean tree):
+- 8be9ed4 makes a cart edit that names no dish ("make it two") and leaves the cart empty always end with a question, added in code when the model's reply has none.
+- Only these 3 intents were rerun, so it is not a column: the full-run result stays `final-4`'s 37 of 40.
+- 3 of 3 passed, with 0 violations, 6 model requests and a p50 of 7.7 s a turn.
+- In #32 the model again replied without a question ("please search for a dish first and pick one before making it two"), and code added "What would you like to order?". In #11 and #18 the model asked on its own.
+

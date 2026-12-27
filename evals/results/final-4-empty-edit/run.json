@@ -1,0 +1,14 @@
+{
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "model_name": "gemini-3.5-flash-lite",
+  "commit": "8be9ed4",
+  "dirty": false,
+  "started_at": "2026-12-27T10:47:41.764Z",
+  "rpm": 10,
+  "concurrency": 1,
+  "intents": [
+    11,
+    18,
+    32
+  ]
+}
