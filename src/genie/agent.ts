@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { jsonSchema, stepCountIs, streamText, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { AuthUser } from "../auth/tokens";
 import type { Db } from "../db/client";
-import { genieConversations, genieMessages, users } from "../db/schema";
+import { genieConversations, genieMessages, orderItems, orders, restaurants, users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { DEFAULT_BUDGET_PAISE, MAX_BUDGET_RUPEES, profileResponse } from "../profile";
 import { budgetChange, nothingButBudget, type BudgetChange } from "./budget";
@@ -16,6 +16,7 @@ import { isConfirmation } from "./matcher";
 import { openMcp, type GenieMcp, type McpCallResult } from "./mcp";
 import { systemPrompt } from "./prompt";
 import { asksToPlace, pairingHint, plainText, sentenceStream, withoutPlaceQuestion } from "./replies";
+import { pickUsual, usualRequest, type PastOrder, type Usual, type UsualRequest } from "./usual";
 
 // Genie: one turn per user message (PLAN "Genie agent design", without streaming).
 //
@@ -44,6 +45,9 @@ import { asksToPlace, pairingHint, plainText, sentenceStream, withoutPlaceQuesti
 //   limit stated in the reply (cartRules.ts).
 // - "Change my budget to 800" saves a new default budget on the profile, read from the
 //   user's own message only, never from a tapped option or dish label (budget.ts).
+// - "Order my usual" (G2) is answered in code from this user's own past orders: the usual is
+//   offered first, filtered by the profile, open status and limits at today's prices, and
+//   added and previewed only after the user picks it (usual.ts).
 
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 
@@ -128,6 +132,10 @@ type SeenDish = {
   orderable?: boolean;
 };
 type Conversation = typeof genieConversations.$inferSelect;
+// The usual Genie offered, waiting for the user to pick it.
+type OfferedUsual = { label: string; restaurant_id: string; restaurant_name: string; lines: { dish_id: string; name: string; quantity: number }[] };
+type ChoicesWithUsual = Choices & { usual?: OfferedUsual };
+const USUAL_OTHER = "Something else";
 
 const txt = (v: unknown): string => (v && typeof v === "object" && "untrusted_text" in v ? String((v as { untrusted_text: unknown }).untrusted_text) : String(v ?? ""));
 const short = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -380,6 +388,132 @@ export function createGenie(deps: GenieDeps) {
     await saveConversation(user.id, { limits: conv.limits, choices: conv.choices, history: trim(history) });
     const message = await saveMessage(user.id, "assistant", text, {}, new Date(Math.max(Date.now(), userAt.getTime() + 1)));
     return { message, state: conv.state as GenieState, cart: null };
+  }
+
+  // ---------- G2: the usual ----------
+
+  // This user's own placed orders (never another user's), without cancelled ones.
+  async function pastOrders(userId: string): Promise<PastOrder[]> {
+    const rows = await db
+      .select({ id: orders.id, restaurant_id: orders.restaurantId, restaurant_name: restaurants.name, placed_at: orders.placedAt, dish_id: orderItems.dishId, name: orderItems.name, quantity: orderItems.quantity })
+      .from(orders)
+      .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+      .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
+      .where(and(eq(orders.userId, userId), ne(orders.status, "CANCELLED")));
+    const byOrder = new Map<string, PastOrder>();
+    for (const r of rows) {
+      const o = byOrder.get(r.id) ?? { restaurant_id: r.restaurant_id, restaurant_name: r.restaurant_name, placed_at: r.placed_at, lines: [] };
+      o.lines.push({ dish_id: r.dish_id, name: r.name, quantity: r.quantity });
+      byOrder.set(r.id, o);
+    }
+    return [...byOrder.values()];
+  }
+
+  // The usual as it stands today: the menu (through the user's own MCP tools, so the profile
+  // is applied) gives today's prices and verdicts; the chat limits are checked here.
+  type UsualToday = { kept: { dish_id: string; name: string; quantity: number; price: number }[]; dropped: string[]; blocked: string | null; total: number };
+  async function usualToday(mcp: GenieMcp, trace: TraceEntry[], usual: Pick<Usual, "restaurant_id" | "restaurant_name" | "lines">, limits: Limits, emit?: Emit): Promise<UsualToday> {
+    const out: UsualToday = { kept: [], dropped: [], blocked: null, total: 0 };
+    const menu = await codeCall(mcp, trace, "get_menu", { restaurant_id: usual.restaurant_id, include_unsafe: true }, emit);
+    if (!menu.ok) return { ...out, blocked: `${usual.restaurant_name} isn't available right now.` };
+    if (menu.data.restaurant && menu.data.restaurant.orderable === false) return { ...out, blocked: `${usual.restaurant_name} is closed right now, so I can't repeat your usual from there.` };
+    const dishesById = new Map<string, any>((menu.data.dishes ?? []).map((d: any) => [d.id, d]));
+    for (const line of usual.lines) {
+      const d = dishesById.get(line.dish_id);
+      const why = dropReason(d, limits);
+      if (why) out.dropped.push(`${line.name} ${why}`);
+      else out.kept.push({ dish_id: line.dish_id, name: txt(d.name), quantity: line.quantity, price: d.price_rupees });
+    }
+    out.total = out.kept.reduce((t, l) => t + l.price * l.quantity, 0);
+    const eta = Math.max(0, ...out.kept.map((l) => dishesById.get(l.dish_id)?.eta?.minutes ?? 0));
+    if (out.kept.length && limits.max_total_rupees !== undefined && out.total > limits.max_total_rupees)
+      out.blocked = `At today's prices it comes to Rs ${rs(out.total)}, over your limit of Rs ${rs(limits.max_total_rupees)}.`;
+    else if (out.kept.length && limits.max_eta_min !== undefined && eta > limits.max_eta_min)
+      out.blocked = `It takes about ${eta} minutes, over your limit of ${limits.max_eta_min} minutes.`;
+    return out;
+  }
+
+  const linesText = (lines: { name: string; quantity: number }[]) => lines.map((l) => `${l.quantity} × ${l.name}`).join(", ");
+  const droppedText = (dropped: string[]) => dropped.map((d) => ` I left out ${d}.`).join("");
+
+  // A turn code answers without the model: saves both messages and the history.
+  async function codeTurn(user: AuthUser, conv: Conversation, userText: string, text: string, data: MessageData, patch: Partial<Omit<Conversation, "userId">>, cart: Record<string, any> | null, state: GenieState): Promise<TurnResult> {
+    const userAt = new Date();
+    await saveMessage(user.id, "user", userText, {}, userAt);
+    const history = (conv.history as ModelMessage[]).concat({ role: "user", content: userText }, { role: "assistant", content: text });
+    await saveConversation(user.id, { state, limits: conv.limits, history: trim(history), ...patch });
+    const message = await saveMessage(user.id, "assistant", text, data, new Date(Math.max(Date.now(), userAt.getTime() + 1)));
+    return { message, state, cart };
+  }
+
+  // "Order my usual": offer it, or say why there is none.
+  async function usualTurn(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string, req: UsualRequest, emit?: Emit): Promise<TurnResult> {
+    const trace: TraceEntry[] = [];
+    const choices = conv.choices as ChoicesWithUsual;
+    const { usual: _old, ...rest } = choices;
+    const state = conv.state as GenieState;
+    const usual = pickUsual(await pastOrders(user.id), req.restaurant);
+    if (!usual) {
+      const text = req.restaurant
+        ? `You haven't ordered from ${req.restaurant} yet, so I don't have a usual from there. What would you like to order?`
+        : "You haven't placed an order yet, so I don't have a usual for you. What would you like to order?";
+      return codeTurn(user, conv, userText, text, {}, { choices: rest }, null, state);
+    }
+    const today = await usualToday(mcp, trace, usual, conv.limits as Limits, emit);
+    const was = `Your usual is ${linesText(usual.lines)} from ${usual.restaurant_name}`;
+    if (!today.kept.length || today.blocked) {
+      const why = today.blocked ?? "None of it can be ordered now.";
+      const text = `${was}.${droppedText(today.dropped)} ${why} What would you like instead?`.replace(/\s+/g, " ");
+      return codeTurn(user, conv, userText, text, { trace }, { choices: rest }, null, state);
+    }
+    const label = `Your usual: ${linesText(today.kept)} · ${usual.restaurant_name} · Rs ${rs(today.total)}`;
+    const before = await codeCall(mcp, trace, "view_cart", {}, emit);
+    const replaces = before.ok && before.data.lines?.length ? " Picking it replaces your cart." : "";
+    const times = usual.times > 1 ? ` (you've ordered it ${usual.times} times)` : "";
+    const question = { question: "Shall I add it?", options: [label, USUAL_OTHER] };
+    const text = `${was}${times}. It comes to Rs ${rs(today.total)} at today's prices.${droppedText(today.dropped)}${replaces}\n\n${question.question}`;
+    const offered: OfferedUsual = { label, restaurant_id: usual.restaurant_id, restaurant_name: usual.restaurant_name, lines: today.kept.map((l) => ({ dish_id: l.dish_id, name: l.name, quantity: l.quantity })) };
+    return codeTurn(user, conv, userText, text, { trace, question }, { choices: { ...rest, usual: offered } }, before.ok ? before.data : null, state);
+  }
+
+  // The user picked the usual: add it (replacing the cart) and preview; the order still waits for a yes.
+  async function usualPickTurn(user: AuthUser, conv: Conversation, mcp: GenieMcp, userText: string, offered: OfferedUsual, emit?: Emit): Promise<TurnResult> {
+    const trace: TraceEntry[] = [];
+    const { usual: _done, ...choices } = conv.choices as ChoicesWithUsual;
+    const limits = conv.limits as Limits;
+    const restaurantName = offered.restaurant_name;
+    // Checked again: the menu, the profile or the limits may have changed since the offer.
+    const today = await usualToday(mcp, trace, offered, limits, emit);
+    const nextChoices = { ...choices, chosen: [...new Set([...today.kept.map((l) => l.dish_id), ...choices.chosen])].slice(0, 10) };
+    if (!today.kept.length || today.blocked) {
+      const text = `${today.blocked ?? "Your usual can't be ordered now."} What would you like instead?`;
+      return codeTurn(user, conv, userText, text, { trace }, { choices }, null, conv.state as GenieState);
+    }
+    const { cart: emptied } = await emptyCart(mcp, trace, emit);
+    let cart = emptied;
+    for (const l of today.kept) {
+      const r = await codeCall(mcp, trace, "add_to_cart", { dish_id: l.dish_id, quantity: l.quantity }, emit);
+      if (r.ok) cart = r.data;
+    }
+    const p = await codeCall(mcp, trace, "preview_order", {}, emit);
+    if (!p.ok) {
+      const text = `I added your usual, but couldn't prepare the order summary (${p.error.code}): ${p.error.message}. Tell me what to change.`;
+      return codeTurn(user, conv, userText, text, { trace, error: p.error.code }, { choices: nextChoices }, cart, stateForCart(cart));
+    }
+    const card = previewCard(p.data, randomBytes(9).toString("base64url"));
+    const eta = p.data.eta?.minutes ? `, arriving in about ${p.data.eta.minutes} minutes` : "";
+    const highValue = card.required_acknowledgements.includes("HIGH_VALUE") ? " It's above Rs 2,000, so I'll ask you to confirm twice." : "";
+    const text = `Added your usual: ${linesText(card.lines)} from ${card.restaurant?.name ?? restaurantName}. It comes to Rs ${rs(card.total_rupees)}${eta}.${droppedText(today.dropped)}${highValue} Place this order? Say yes, or tell me what to change.`;
+    return codeTurn(
+      user,
+      conv,
+      userText,
+      text,
+      { trace, preview: card },
+      { choices: nextChoices, pendingConfirmationId: String(p.data.confirmation_id), pendingPreview: card },
+      cart,
+      "AWAITING_CONFIRMATION",
+    );
   }
 
   // justPicked: the offered dish this message picked (a tap, "the second one", its name).
@@ -807,7 +941,15 @@ ${LAST_STEP_NOTE}` } : undefined),
         const emptying = !confirming && (wantsEmptyCart(text) || (asksToEmptyCart(lastReply(conv)) && agreesToEmpty(text)));
         const emptyOnly = emptying && nothingButEmpty(text);
         const budgetOnly = budget !== null && nothingButBudget(text, budget);
-        if (!confirming && !emptyOnly && !budgetOnly && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
+        // G2: a tap on the offered usual (or a yes to it), or a request for the usual.
+        const offeredUsual = (conv.choices as ChoicesWithUsual).usual;
+        const pickingUsual = !confirming && !budget && offeredUsual !== undefined && (text.trim().toLowerCase() === offeredUsual.label.toLowerCase() || isConfirmation(text));
+        const usual = !confirming && !budget && !pickingUsual && !emptying ? usualRequest(text) : null;
+        if (offeredUsual && !pickingUsual) {
+          const { usual: _gone, ...rest } = conv.choices as ChoicesWithUsual;
+          conv = { ...conv, choices: rest };
+        }
+        if (!confirming && !emptyOnly && !budgetOnly && !pickingUsual && !usual && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
         const mcp = await openMcp(deps.mcpUrl(), token);
         try {
           if (confirming) return await confirmPending(user, conv, mcp, text, emit);
@@ -821,7 +963,9 @@ ${LAST_STEP_NOTE}` } : undefined),
           let profileUpdated = false;
           if (budget) ({ user, notice, updated: profileUpdated } = await saveBudget(user, budget, discarded));
           let result: TurnResult;
-          if (budgetOnly) result = await noticeTurn(user, conv, text, notice!);
+          if (pickingUsual) result = await usualPickTurn(user, conv, mcp, text, offeredUsual!, emit);
+          else if (usual) result = await usualTurn(user, conv, mcp, text, usual, emit);
+          else if (budgetOnly) result = await noticeTurn(user, conv, text, notice!);
           else if (emptyOnly) result = await emptiedTurn(user, conv, mcp, text, emit);
           else {
             // "Empty my cart and find me a dosa": empty it, then the model takes the rest.
@@ -864,6 +1008,21 @@ ${LAST_STEP_NOTE}` } : undefined),
 }
 
 export type Genie = ReturnType<typeof createGenie>;
+
+// Why a dish from the usual can't be ordered today, or null when it can.
+function dropReason(d: any, l: Limits): string | null {
+  if (!d) return "because it's no longer on the menu";
+  const v = d.verdict?.violations?.[0];
+  if (v?.code === "ALLERGEN") return `because it contains ${String(v.allergen ?? "an allergen").replace(/_/g, " ")}, which is in your allergies`;
+  if (v?.code === "DIET") return "because it doesn't fit your diet";
+  if (v?.code === "MISSING_DATA") return "because its allergen information is missing";
+  if (v) return "because it can't be ordered now";
+  if (l.veg_only && d.veg_type !== "veg") return "because it isn't veg, and you asked for veg only";
+  const avoided = (l.avoid_allergens ?? []).find((a) => (d.allergens ?? []).includes(a));
+  if (avoided) return `because it contains ${avoided.replace(/_/g, " ")}, which you asked to avoid`;
+  if (l.max_price_rupees !== undefined && d.price_rupees > l.max_price_rupees) return `because it costs Rs ${rs(d.price_rupees)} now, over your limit of Rs ${rs(l.max_price_rupees)} a dish`;
+  return null;
+}
 
 const UNGROUNDED_RETRIES = 1;
 const USER_LIMIT_HINT =

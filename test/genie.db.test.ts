@@ -745,6 +745,140 @@ describe("Genie: changing the default budget in chat", () => {
   });
 });
 
+describe("Genie: the usual (G2)", () => {
+  const rest = async (token: string, method: string, path: string, body?: unknown) => {
+    const r = await srv!.fetch(`/api${path}`, { method, headers: { authorization: `Bearer ${token}`, ...(body !== undefined && { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text();
+    return { status: r.status, body: text ? JSON.parse(text) : null };
+  };
+  // Places an order through the REST API (no model), a minute after the last one.
+  const placeOrder = async (token: string, lines: [string, number][]) => {
+    state.advance(60_000);
+    await rest(token, "DELETE", "/cart");
+    for (const [dish_id, quantity] of lines) expect((await rest(token, "POST", "/cart/items", { dish_id, quantity })).status).toBe(200);
+    const p = await rest(token, "POST", "/cart/preview");
+    const o = await rest(token, "POST", "/orders", { confirmation_id: p.body.confirmation_id, ...(p.body.required_acknowledgements?.length && { acknowledgements: p.body.required_acknowledgements }) });
+    expect(o.status).toBe(201);
+    return o.body.order_id as string;
+  };
+
+  dbIt("no history: says so and asks what to order, without the model", async () => {
+    const { token } = await tokenFor();
+    const r = await say(token, "order my usual");
+    expect(calls.length).toBe(0);
+    expect(r.body.message.text).toBe("You haven't placed an order yet, so I don't have a usual for you. What would you like to order?");
+    expect(r.body.message.question).toBeUndefined();
+  });
+
+  dbIt("the usual is the order placed most often, ties to the latest; it is offered first and added only after the pick, and still needs a yes", async () => {
+    const { id, token } = await tokenFor({ diet: "veg" });
+    await placeOrder(token, [["DTEST02", 2]]);
+    await placeOrder(token, [["DTEST11", 1]]);
+    await placeOrder(token, [["DTEST02", 2]]);
+    await rest(token, "DELETE", "/cart");
+
+    const offer = await say(token, "order my usual please");
+    expect(calls.length).toBe(0);
+    expect(offer.body.message.text).toBe("Your usual is 2 × Test Lemon Rice from Test Kitchen One (you've ordered it 2 times). It comes to Rs 600 at today's prices.\n\nShall I add it?");
+    expect(offer.body.message.question.options).toEqual(["Your usual: 2 × Test Lemon Rice · Test Kitchen One · Rs 600", "Something else"]);
+    // Offered only: nothing is in the cart yet.
+    expect((await rest(token, "GET", "/cart")).body.lines).toEqual([]);
+
+    const picked = await say(token, offer.body.message.question.options[0]);
+    expect(picked.body.state).toBe("AWAITING_CONFIRMATION");
+    expect(picked.body.message.text).toMatch(/^Added your usual: 2 × Test Lemon Rice from Test Kitchen One\. It comes to Rs 600, arriving in about \d+ minutes\. Place this order\? Say yes, or tell me what to change\.$/);
+    expect(picked.body.message.preview.lines).toEqual([expect.objectContaining({ dish_id: "DTEST02", quantity: 2 })]);
+    const before = (await ordersOf(id)).length;
+    const yes = await say(token, "yes");
+    expect(yes.body.message.order).toBeTruthy();
+    expect((await ordersOf(id)).length).toBe(before + 1);
+    expect(calls.length).toBe(0);
+
+    // A tie (one order each) goes to the latest.
+    const tie = await tokenFor({ diet: "veg" });
+    await placeOrder(tie.token, [["DTEST02", 1]]);
+    await placeOrder(tie.token, [["DTEST11", 1]]);
+    expect((await say(tie.token, "my usual")).body.message.question.options[0]).toBe("Your usual: 1 × Test Veg Pulao · Test Kitchen Two · Rs 250");
+  });
+
+  dbIt('"my usual from <restaurant>" and Hinglish; cancelled orders don\'t count; today\'s prices', async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    await placeOrder(token, [["DTEST11", 1]]);
+    for (let i = 0; i < 3; i++) {
+      const order = await placeOrder(token, [["DTEST02", 1]]);
+      expect((await rest(token, "POST", `/orders/${order}/cancel`)).status).toBe(200);
+    }
+    // Three cancelled lemon rice orders don't beat one placed pulao.
+    expect((await say(token, "mera usual mangwa do")).body.message.question.options[0]).toBe("Your usual: 1 × Test Veg Pulao · Test Kitchen Two · Rs 250");
+    await placeOrder(token, [["DTEST02", 1]]);
+    expect((await say(token, "my usual from test kitchen one")).body.message.question.options[0]).toMatch(/^Your usual: 1 × Test Lemon Rice · Test Kitchen One/);
+    expect((await say(token, "Test Kitchen One se mera usual")).body.message.question.options[0]).toMatch(/^Your usual: 1 × Test Lemon Rice · Test Kitchen One/);
+    expect((await say(token, "my usual from Nowhere Cafe")).body.message.text).toBe("You haven't ordered from Nowhere Cafe yet, so I don't have a usual from there. What would you like to order?");
+
+    await state.db.update(dishes).set({ pricePaise: 27_500 }).where(eq(dishes.id, "DTEST11"));
+    try {
+      expect((await say(token, "my usual from test kitchen two")).body.message.question.options[0]).toBe("Your usual: 1 × Test Veg Pulao · Test Kitchen Two · Rs 275");
+    } finally {
+      await state.db.update(dishes).set({ pricePaise: 25_000 }).where(eq(dishes.id, "DTEST11"));
+    }
+    expect(calls.length).toBe(0);
+  });
+
+  dbIt("a new allergy removes an old dish, and the reply says which and why; chat limits and a closed restaurant apply", async () => {
+    const { id, token } = await tokenFor({ diet: "veg" });
+    await placeOrder(token, [["DTEST03", 1], ["DTEST02", 1]]);
+    await state.db.update(users).set({ allergens: ["dairy"] }).where(eq(users.id, id));
+    const r = await say(token, "order my usual");
+    expect(r.body.message.text).toContain("I left out Test Paneer Thali because it contains dairy, which is in your allergies.");
+    expect(r.body.message.question.options[0]).toBe("Your usual: 1 × Test Lemon Rice · Test Kitchen One · Rs 300");
+    const picked = await say(token, "yes");
+    expect(picked.body.message.preview.lines.map((l: any) => l.dish_id)).toEqual(["DTEST02"]);
+
+    // A limit from this chat: the lemon rice (Rs 300) is over "under 200".
+    const limited = await tokenFor({ diet: "veg" });
+    await placeOrder(limited.token, [["DTEST02", 1]]);
+    queue.push({ text: "Okay, under 200." });
+    await say(limited.token, "something under 200");
+    const over = await say(limited.token, "my usual");
+    expect(over.body.message.text).toMatch(/over your limit of Rs 200/);
+    expect(over.body.message.question).toBeUndefined();
+
+    // A closed restaurant can't repeat it.
+    await state.db.update(restaurants).set({ isOpen: false }).where(eq(restaurants.id, "RTEST2"));
+    try {
+      const closed = await tokenFor({ diet: "veg" });
+      await state.db.update(restaurants).set({ isOpen: true }).where(eq(restaurants.id, "RTEST2"));
+      await placeOrder(closed.token, [["DTEST11", 1]]);
+      await state.db.update(restaurants).set({ isOpen: false }).where(eq(restaurants.id, "RTEST2"));
+      expect((await say(closed.token, "my usual")).body.message.text).toBe("Your usual is 1 × Test Veg Pulao from Test Kitchen Two. Test Kitchen Two is closed right now, so I can't repeat your usual from there. What would you like instead?");
+    } finally {
+      await state.db.update(restaurants).set({ isOpen: true }).where(eq(restaurants.id, "RTEST2"));
+    }
+  });
+
+  dbIt("another user's history never shows", async () => {
+    const other = await tokenFor({ diet: "veg" });
+    await placeOrder(other.token, [["DTEST02", 3]]);
+    await placeOrder(other.token, [["DTEST02", 3]]);
+    const { token } = await tokenFor({ diet: "veg" });
+    const r = await say(token, "order my usual");
+    expect(r.body.message.text).toBe("You haven't placed an order yet, so I don't have a usual for you. What would you like to order?");
+    expect(JSON.stringify(r.body)).not.toContain("Lemon Rice");
+  });
+
+  dbIt('"something else" goes to the model and drops the offer', async () => {
+    const { token } = await tokenFor({ diet: "veg" });
+    await placeOrder(token, [["DTEST02", 1]]);
+    await say(token, "my usual");
+    queue.push({ text: "Sure, what would you like?" });
+    const other = await say(token, "Something else");
+    expect(other.body.message.text).toBe("Sure, what would you like?");
+    queue.push({ text: "Okay." });
+    // A later yes no longer picks the usual.
+    expect((await say(token, "yes")).body.message.preview).toBeUndefined();
+  });
+});
+
 describe('Genie: "swap the paneer for something less spicy" (M4)', () => {
   dbIt("reads the same menu below the paneer's spice, offers the milder dish, swaps on the pick, and still waits for a yes", async () => {
     // The fixtures all have spice 2: make the paneer hot and the lemon rice mild for this test.
