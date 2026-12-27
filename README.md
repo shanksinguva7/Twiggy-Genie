@@ -19,15 +19,15 @@ Or sign up with any email. For the MCP server, get a token from `POST /api/eval/
 
 | Feature | Status | Notes |
 |---|---|---|---|
-| M1 Auth and profile | Done | Sign-up and login. The profile holds a delivery address (a line plus one of 6 areas per city, required at sign-up and on every profile save), diet, allergens and a default budget, which can also be changed in chat ("change my budget to 800"). Every cart and order has one owner, and another user's id gives `NOT_FOUND`. |
+| M1 Auth and profile | Done | Sign-up and login. The profile holds a delivery address (a line plus one of 6 areas per city, required at sign-up and on every profile save), diet, allergens and a default budget, which can also be changed in chat ("change my budget to 800"). Every cart and order has one owner, and another user's id gives `NOT_FOUND`. Logging out revokes that token on the server (`POST /api/auth/logout`). |
 | M2 Commerce API | Done | Search filters on cuisine, veg, price, rating and ETA. ETA is prep time plus distance-based travel. The order lifecycle is computed from the clock when read, not by a background ticker. A closed restaurant rejects orders. |
 | M3 MCP server | Done | 8 tools with Zod input and output schemas, Streamable HTTP at `/mcp`, a bearer token per user, and no place without a valid, unexpired confirmation id. Checked on the live URL with the MCP Inspector CLI, `npm run mcp:smoke` and Claude Code. The Claude Desktop and Cursor configs below have not been tested. |
-| M4 Genie agent | Done | Streaming chat on the same tools, "make it two", at most one clarifying question, and always a preview and a yes before ordering. "Swap the paneer for something less spicy" is supported in the prompt and by `get_menu`'s spice cap, but no test or eval intent covers it. "Make it two" with an empty cart now always ends with a question, added in code when the model leaves it out (8be9ed4). |
+| M4 Genie agent | Done | Streaming chat on the same tools, "make it two", at most one clarifying question, and always a preview and a yes before ordering. "Swap the paneer for something less spicy" reads the same restaurant's menu below the paneer's spice, offers the milder dishes, and swaps only after the pick. A scripted-model test covers it, and it worked in one live try; no eval intent covers it. "Make it two" with an empty cart now always ends with a question, added in code when the model leaves it out (8be9ed4). |
 | M5 Guardrails in code | Done | Allergens, diet, the ₹2,000 re-ask, closed restaurants, the confirmation id and injected restaurant text are enforced in server code, under every MCP client. |
 | M6 Evals | Done | `npm run eval` runs all 40 intents and reports task success, constraint violations, tool calls, latency and cost. The last full run (`final-4`, e05440e) passed 37 of 40 with 0 violations. All 3 failures were the same clarifying-question slip, since fixed in code: a rerun of just those 3 at 8be9ed4 passed 3 of 3 (results below). |
 | G1 Streaming and trace | Done | The reply streams a sentence at a time, cleaned before it is sent, not token by token. A status line says what Genie is doing while it works. Each step then shows as one plain sentence, marked done or failed, in a trace that stays closed until opened. The trace has no JSON, raw arguments or ids. |
-| G2 Preference memory | Not done | |
-| G3 Live tracking | Not done | Tracking works when the user asks ("where is my order?"). Status changes are not pushed into the chat. |
+| G2 Preference memory | Done | "Order my usual", "my usual from <restaurant>" or "mera usual mangwa do" is answered in code from the user's own past orders, without the model. The usual is the order placed most often, with ties going to the latest, and cancelled orders don't count. It is offered first, filtered by the current allergens, diet, open restaurants and chat limits at today's prices, and Genie says which dish it left out and why. Only a pick adds it and previews it, and the order still needs a yes. |
+| G3 Live tracking | Done | After an order is placed, each status change appears in the chat over server-sent events, with no refresh and no model calls. The stream sends the token in a header, never the URL, and covers only the user's own orders. It resumes after a page reload, sends a heartbeat, and ends at DELIVERED or CANCELLED. |
 | Bonus: Hinglish | Partial | Limits, picks, confirmations and cart requests are understood in Hinglish ("300 se kam", "haan", "cart khali karo"), and Genie replies in the user's language. Unit and scripted-model tests cover it. No eval intent is in Hinglish, and it hasn't been checked separately on the live URL. |
 | Bonus: voice, group orders, time-of-day or weather suggestions | Not done | |
 
@@ -74,7 +74,7 @@ The profile fields:
 
 An eval user has no delivery address (the endpoint ignores one), so its ETAs are measured from the city centre.
 
-Real users sign up with `POST /api/auth/register` and log in with `POST /api/auth/login`. `GET /api/me` shows the profile for a token, and `PUT /api/me/profile` changes any part of it.
+Real users sign up with `POST /api/auth/register`, log in with `POST /api/auth/login`, and log out with `POST /api/auth/logout`, which revokes the token it is sent with (204; that token then gets 401). `GET /api/me` shows the profile for a token, and `PUT /api/me/profile` changes any part of it.
 
 **Delivery address.** Sign-up requires an `address`: `{"line": "Flat 4B, 12th Main Road", "area": "Koramangala"}`. The profile editor sends one too.
 - **The line** is free text, stored and shown back but never parsed.
@@ -147,6 +147,14 @@ Open the live URL, sign up (or log in), set the profile, and chat. You can say t
 - **A pending preview** is set aside, so a yes after the change places nothing.
 - **What stays a limit:** "under 300", "my budget is 300" and a change "for this order" stay limits for the current order only.
 
+**Your usual (G2).** "Order my usual", "my usual from Test Kitchen One", "mera usual mangwa do" or "<restaurant> se mera usual" makes Genie look at your own past orders, never anyone else's.
+- **Which order:** the usual is the one you placed most often (the same restaurant, dishes and quantities), with ties going to the latest. Cancelled orders don't count.
+- **Checked against today:** the order is checked against your current allergens and diet, whether the restaurant is open, and the limits you've set in this chat, at today's prices. If a dish is left out, Genie says which and why ("I left out Paneer Thali because it contains dairy, which is in your allergies").
+- **Offered first:** the cart changes only when you pick it. Picking it replaces the cart and shows the preview, and the order still waits for your yes.
+- **No past orders:** Genie says so and asks what you'd like.
+
+**Live tracking (G3).** Once an order is placed, the chat shows each status change as it happens ("… is preparing your order", "out for delivery, about 14 minutes away", "delivered"), with no refresh and no model calls. After a reload it picks up where the order is now. `SIM_SPEED` (12 on the live site) sets the pace: a simulated minute is 5 real seconds.
+
 Genie adds only dishes you pick, and places an order only after your yes or the Confirm button. It asks a second time above ₹2,000. How it decides whether to ask or act, and which rules live in code: [ARCHITECTURE.md](ARCHITECTURE.md#genie).
 
 The API is under `/api/genie`, with the user's bearer token:
@@ -174,7 +182,7 @@ Every model request goes through a throttle (10 a minute by default, `--rpm`), w
 
 ### Results
 
-All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. `final-4` is the deployed code. `final-3` ran at 4b50dea's app code (abbf96f changes only docs and results). A partial run in between (`final-2` at 052cff6, stopped by the daily limit after 21 intents) is in [comparison.md](evals/results/comparison.md). Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
+All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. The last full run, `final-4` (37 of 40), ran at e05440e. The changes after it were not in a full run: the "make it two" fix (only its 3 intents were rerun), logout, G2 and G3. `final-3` ran at 4b50dea's app code (abbf96f changes only docs and results). A partial run in between (`final-2` at 052cff6, stopped by the daily limit after 21 intents) is in [comparison.md](evals/results/comparison.md). Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
 
 | | `baseline` (a2577c6) | `after-limits` (5ae4bf7) | `final` (509c01d) | `final-3` (abbf96f) | `final-4` (e05440e) |
 |---|---|---|---|---|---|
@@ -255,6 +263,7 @@ Restaurant and dish names leave the server only as `{"untrusted_text": "..."}`. 
 | `POST /api/orders` | `confirmation_id`, optional `acknowledgements` | Place (201). Needs `["HIGH_VALUE"]` above ₹2,000 |
 | `GET /api/orders/latest`, `GET /api/orders/:id` | | Status (moved on by the simulator), history, time left |
 | `POST /api/orders/:id/cancel` | | Cancel while PLACED or ACCEPTED |
+| `GET /api/orders/:id/events` | | Live tracking (G3): server-sent `status` events for each status reached, then `end` at DELIVERED or CANCELLED, with a `: heartbeat` comment every 15 s. The token goes in the `Authorization` header, never the URL. Another user's order is a 404 |
 
 Errors are `{"error": {"code", "message", "hint", "retryable"}}`; the codes are in `src/services/errors.ts`. Orders move PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. `SIM_SPEED` (default 12) sets how fast: a typical order arrives in 3 to 4 real minutes.
 
@@ -270,7 +279,8 @@ The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000),
 ## Known gaps
 
 - **Address precision.** There is no geocoder: an address places the customer at its area's approximate centre, one of 6 per city, not at the street.
-- **Not built:** preference memory from past orders (G2), and order tracking pushed into the chat (G3). Tracking works when the user asks.
+- **Not built:** voice, group orders and time-of-day or weather suggestions.
+- **G2 and G3 aren't in an eval run.** The usual and live tracking came after the last full run. Tests with an injected clock and live checks cover them instead.
 - **Hinglish** is understood for limits, picks, confirmations and cart requests, and Genie replies in the user's language. No eval intent is in Hinglish.
 - **One process.** Genie's per-user turn lock and the rate limiters live in memory, so the app runs as one always-on instance.
 
@@ -278,7 +288,7 @@ The app is host-neutral: it listens on `PORT` (else `WEBSITES_PORT`, else 3000),
 
 The main ones, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md). A few more:
 - **Ids and money:** the dataset ids (R001, D0003) are the primary keys, and money is integer paise.
-- **Tokens:** `twg_` plus 32 random bytes. Only the SHA-256 hash is stored, and a 24-hour expiry and `revoked_at` are checked on every lookup.
+- **Tokens:** `twg_` plus 32 random bytes. Only the SHA-256 hash is stored, and a 24-hour expiry and `revoked_at` are checked on every lookup. Logout sets `revoked_at` on that one token, so the user's other sessions keep working.
 - **Eval tokens:** `POST /api/eval/token` is public by contract. It creates a fresh eval user per call and is rate limited per IP.
 - **Passwords:** bcrypt, cost 10, 8 to 72 bytes. Login gives one generic error whether or not the email exists.
 - **Profile:** one Zod schema for every endpoint. Allergens go through one alias table (milk → dairy, cashew → tree_nut), and unknown ones are kept as sanitised tokens. A missing budget means an effective ₹500.
@@ -299,7 +309,7 @@ Gemini (`gemini-3.5-flash-lite`) is the model Genie runs on, not a development t
 - Turned my ideas for each stage into a structured prompt for Claude Code, with the steps, the constraints and the checks to run.
 
 **What Claude Code did:**
-- Wrote nearly all the code from those prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. 67 of the 68 commits carry its co-author line, and the one that doesn't only adds a gitignore entry.
+- Wrote nearly all the code from those prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. 73 of the 74 commits carry its co-author line, and the one that doesn't only adds a gitignore entry.
 - Wrote the tests and the eval harness, including the independent checker, and ran both against the local database.
 - Audited the dataset (`docs/data-audit.md`) and drafted the README, ARCHITECTURE.md and the grader hints.
 - Diagnosed the eval failures and proposed the fixes in the tables above.

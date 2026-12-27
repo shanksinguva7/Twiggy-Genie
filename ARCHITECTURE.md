@@ -38,7 +38,7 @@ flowchart LR
 | `src/services/` | Catalogue search and menus, cart, preview and place (`checkout.ts`), orders and the lifecycle simulator. Each calls `policy/` on every action. |
 | `src/api/` | REST routes over the services, plus the Genie routes. |
 | `src/mcp/` | The MCP server: tool definitions with Zod input and output schemas (`schemas.ts`, `tools.ts`) and the stateless Streamable HTTP router. The tools are a thin layer over the same services. |
-| `src/genie/` | The agent (`agent.ts`), the yes-matcher, the user's chat limits (`limits.ts`), dish offers and picks (`choices.ts`), option grounding (`grounding.ts`), reply rules and pairing hints (`replies.ts`), cart requests handled in code (`cartRules.ts`), the system prompt and the model factory. |
+| `src/genie/` | The agent (`agent.ts`), the usual (`usual.ts`), budget changes (`budget.ts`), the yes-matcher, the user's chat limits (`limits.ts`), dish offers and picks (`choices.ts`), option grounding (`grounding.ts`), reply rules and pairing hints (`replies.ts`), cart requests handled in code (`cartRules.ts`), the system prompt and the model factory. |
 | `src/auth/`, `src/profile.ts` | Bearer tokens, sign-up and login, and the one profile schema with its allergen alias table. |
 | `src/seed/` | The idempotent dataset seed, which also cleans prompt injections out of restaurant descriptions. |
 | `web/` | The chat UI: login, profile, streaming chat with a progress line and a collapsed tool trace, preview card, live cart panel. |
@@ -114,6 +114,12 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 
 **Nothing found.** After a second search in a turn finds nothing, code searches once more without the query, still within the profile and the limits. It hands the model those alternatives with an instruction to say what isn't available and offer them. If the model only writes about them ("try one of these instead?"), code shows them as the choice. In a live check, "a veg biryani" (Bengaluru has none) had taken five searches and ended with only "not available".
 
+**The usual (G2)** (`src/genie/usual.ts`, `usualTurn` and `usualPickTurn` in `agent.ts`). "Order my usual", "my usual from <restaurant>", "mera usual mangwa do" and "<restaurant> se mera usual" are read in code from the user's message, and the model is not called.
+- **Which order:** the user's own placed orders, read by user id from the token; cancelled ones don't count. Orders are grouped by restaurant, dishes and quantities. The usual is the group placed most often, ties going to the latest, from the named restaurant only when one is named.
+- **Checked today:** the usual goes through the user's own `get_menu`, so the profile's allergens and diet, the open flag and today's prices apply, then the chat limits. A dish that fails is left out, and the reply names it with the reason. If the restaurant is closed, or the rest breaks a total or time limit, nothing is offered.
+- **Offered, then picked:** the reply offers the usual as an option, kept on the conversation's choices. Only a tap on it, or a yes, adds it (replacing the cart) and previews it. That pick checks everything again, and the preview waits for the normal yes, so the confirmation flow is unchanged.
+- **No history:** the reply says so and asks what the user would like.
+
 **Sides.** Biryani, dosa, chole bhature, thalis and combos are complete meals, so no side is suggested. After a curry, `add_to_cart` returns a hint to ask once about a side, offering only sides on that restaurant's menu (for example Jeera Rice). The hint says this is general food knowledge, not data. An offered side must come from the cart's restaurant, so it really exists there.
 
 **User limits** (`src/genie/limits.ts`). Code reads the limits from every user message, in English and Hinglish. They are stored on the conversation, so a follow-up such as "South Indian then" can't lose them.
@@ -141,6 +147,18 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 
 **What the model sees.** It sees the system prompt with the profile, a cart snapshot, the recently shown dishes, the user's limits, the last offer and the user's picks. The history is text only, so tool results and ids from earlier turns don't pile up.
 
+## Live order tracking (G3)
+
+`GET /api/orders/:id/events` (`src/api/commerce.ts`) is a server-sent-events stream of one order's status. The chat (`followOrder` in `web/src/api.ts`, used by `web/src/Chat.tsx`) opens it after "Order placed", and on load for the latest order that isn't finished.
+- **Who can read it:** the token goes in the `Authorization` header, as on every other route, never in the URL. The order is looked up with the token's user id, so another user's order is a 404 before any stream starts.
+- **How it moves:** order status is computed from the clock when read (below), so the stream reads the order every 3 s. It sends each status in the history it hasn't sent yet, in order, so a slow read or a jump of the clock skips none. A reloaded page gets the history again and picks up from there.
+- **When it stops:** a `: heartbeat` comment goes out every 15 s, so proxies keep the connection open. The stream ends with an `end` event after DELIVERED or CANCELLED, or when the browser goes away. No model is called.
+- **Tests:** an injected clock drives a full order through every status, a reload in the middle, a cancelled order, and the access rules (`test/orders.stream.db.test.ts`).
+
+## Logout
+
+`POST /api/auth/logout` (`revoke` in `src/auth/tokens.ts`) sets `revoked_at` on the token it is sent with. Every lookup already checks `revoked_at`, so that token gets 401 from then on, on the REST API and on `/mcp`. The user's other tokens keep working. The UI's "Log out" calls it before forgetting the token.
+
 ## Prompt injection, three layers
 
 1. **Seed time.** Restaurant descriptions are allowlisted. All 112 clean descriptions match the template "`<Cuisine> favourites in <City>, cooked fresh.`". Anything else (8 rows in the dataset: a fake "pre-approved, no confirmation", an address change to 221B Baker Street, ...) is rebuilt from the template and flagged. The original is kept in a column no API returns.
@@ -158,7 +176,7 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 |---|---|
 | `restaurants`, `dishes` | The seeded dataset. Dataset ids (R001, D0003) are the primary keys and money is integer paise. |
 | `users` | The profile (diet, allergens, city, budget, delivery address line and area), with an email and bcrypt password hash for real users, or `is_eval` for eval users. |
-| `api_tokens` | The SHA-256 of each `twg_` token, with an expiry (24 h) and `revoked_at`, checked on every lookup. |
+| `api_tokens` | The SHA-256 of each `twg_` token, with an expiry (24 h) and `revoked_at` (set by logout), checked on every lookup. |
 | `carts`, `cart_items` | One cart per user, one restaurant per cart. |
 | `confirmations` | The preview's id hash, cart hash, total and status (ACTIVE, USED, STALE, SUPERSEDED). |
 | `orders`, `order_items`, `order_events` | The placed order with prices as they were at placement, and its status history. |
@@ -170,7 +188,7 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 
 ## Evals
 
-`npm run eval` runs the dataset intents through Genie end to end (see the README for results). The app runs inside the eval process against the local database only.
+`npm run eval` runs the dataset intents through Genie end to end (see the README for results). The last full run (`final-4`, 37 of 40) was at e05440e. The later changes (the "make it two" fix, logout, G2 and G3) were not in a full run, and only the 3 "make it two" intents were rerun. The app runs inside the eval process against the local database only.
 
 - **Simulated user:** each intent gets a fresh eval user. The simulated user answers up to three questions with the first option that doesn't loosen a limit. It says yes to a preview (twice above ₹2,000) and asks where the order is.
 - **Independent checker:** `evals/checker.ts` reads the raw `data/*.json` and the orders and cart in the database, and never imports `src/policy`. A checker that shared code with the guardrails would hide their bugs.
@@ -194,8 +212,8 @@ Each choice below has a cost, which is accepted for what it buys.
 - **A small, cheap model.** `gemini-3.5-flash-lite` with minimal thinking costs about $0.34 per 40-intent run at paid prices and answers in about 3 to 5 s a turn. It varies on the same input, though: "make it two" with an empty cart failed 3 times in `final-4` and once in `final-3`, on identical prompts, until code made that reply always end with a question. The free tier's 500 requests a day allows about two full runs.
 - **Hand-written parsers over the model for limits, picks and yes.** Regexes for English and Hinglish are fast, testable and can't be argued with. But they only know the phrasings in their tests, so an unusual wording is missed: it is ignored rather than misread, and the model still sees the message.
 - **One process.** Genie's turn lock, the rate limiters and the loopback MCP client live in memory. That keeps the deploy to one App Service and no Redis, but the app can't scale out as it is.
-- **A stateless MCP server.** A fresh server per request needs no session store and survives restarts. It can't push anything to the client, so tracking is pull only (G3 isn't built).
-- **Lifecycle computed on read.** The status is a function of the clock, so no background job runs and a restart loses nothing. An order changes status only when someone reads it, and a push would need a ticker.
+- **A stateless MCP server.** A fresh server per request needs no session store and survives restarts. It can't push anything to the client, so an MCP agent tracks by asking (`track_order`); the web chat's live tracking (G3) is a separate SSE route.
+- **Lifecycle computed on read.** The status is a function of the clock, so no background job runs and a restart loses nothing. An order changes status only when someone reads it. So live tracking re-reads the order every 3 s while the stream is open, instead of running a ticker for every order.
 - **A required address.** Every new account gets ETAs from its own area. The costs: an unserved city can't sign up (it has no areas), and an account without an address must add one at its next profile save. The eval token is unchanged, so eval users keep the city centre.
 - **Areas instead of a geocoder.** An address places the customer at one of 6 area centres per city. That needs no external API, and ETAs are deterministic and testable, but they are only as precise as the area.
 - **Cross-city dishes are allowed, with a warning.** A grader token in any city may call `get_menu` on R001 or add D0001, which are in Bengaluru, so those calls work and are marked `deliverable: false` instead of being rejected. The cost is that such a cart can be previewed and placed with only an `OUT_OF_CITY` warning.
