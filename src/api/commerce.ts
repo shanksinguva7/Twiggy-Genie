@@ -6,7 +6,7 @@ import { describeIssues } from "../profile";
 import { addToCart, clearCart, getCart, MAX_NOTE_LENGTH, MAX_QUANTITY, removeFromCart, setCartItemQuantity } from "../services/cart";
 import { placeOrder, previewOrder } from "../services/checkout";
 import type { ServiceContext } from "../services/context";
-import { cancelOrder, trackOrder } from "../services/orders";
+import { cancelOrder, trackOrder, type TrackedOrder } from "../services/orders";
 
 // Cart, preview, place, track and cancel over HTTP: thin wrappers over src/services.
 // The user always comes from the bearer token; bodies are strict, so a user_id (or any
@@ -40,7 +40,26 @@ function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
   return r.data;
 }
 
-export function registerCommerceRoutes(router: Router, deps: () => { ctx: ServiceContext; auth: Auth }) {
+// G3: how often the order stream re-reads the order (the simulated status is computed on
+// read, so a read is what moves it), and how often it sends a heartbeat comment.
+export type OrderStreamTiming = { pollMs: number; heartbeatMs: number };
+export const ORDER_STREAM_TIMING: OrderStreamTiming = { pollMs: 3_000, heartbeatMs: 15_000 };
+const FINAL_STATUSES = new Set(["DELIVERED", "CANCELLED"]);
+
+// What the chat shows for one status: no ids beyond the order's own.
+function statusEvent(o: TrackedOrder, step: { status: string; at: string }) {
+  const name = o.restaurant.name as unknown;
+  return {
+    order_id: o.order_id,
+    status: step.status,
+    restaurant: name && typeof name === "object" && "untrusted_text" in name ? String((name as { untrusted_text: unknown }).untrusted_text) : String(name ?? ""),
+    at: step.at,
+    remaining_minutes: o.remaining_minutes,
+    expected_delivery_at: o.expected_delivery_at,
+  };
+}
+
+export function registerCommerceRoutes(router: Router, deps: () => { ctx: ServiceContext; auth: Auth }, timing: OrderStreamTiming = ORDER_STREAM_TIMING) {
   const userOf = async (req: Request) => {
     const { ctx, auth } = deps();
     return { ctx, userId: (await auth.authenticate(req)).id };
@@ -95,6 +114,58 @@ export function registerCommerceRoutes(router: Router, deps: () => { ctx: Servic
   router.get("/orders/:id", async (req: Request<{ id: string }>, res) => {
     const { ctx, userId } = await userOf(req);
     res.json(await trackOrder(ctx, userId, req.params.id));
+  });
+
+  // G3 live tracking: server-sent events with each status change of the user's own order.
+  // The token comes in the Authorization header (never the URL), like every other call.
+  // The first event is the current status, so a reloaded page resumes; it ends after
+  // DELIVERED or CANCELLED, or when the client goes away. No model is involved.
+  router.get("/orders/:id/events", async (req: Request<{ id: string }>, res) => {
+    const { ctx, userId } = await userOf(req);
+    // Another user's order (or an unknown id) is a plain NOT_FOUND, before any stream starts.
+    const first = await trackOrder(ctx, userId, req.params.id);
+    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
+    res.flushHeaders();
+    const sent = new Set<string>();
+    let closed = false;
+    let reading = false;
+    const send = (event: string, data: unknown) => !closed && res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    const stop = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(poll);
+      clearInterval(beat);
+      res.end();
+    };
+    // Every status reached and not sent yet, in order, so a jump of the clock skips none.
+    // A reloaded page gets the history again and shows only what it hasn't shown.
+    const push = (o: TrackedOrder) => {
+      const steps = o.history.length ? o.history : [{ status: o.status, at: o.placed_at }];
+      for (const step of steps) {
+        if (sent.has(step.status)) continue;
+        sent.add(step.status);
+        send("status", statusEvent(o, step));
+      }
+      if (FINAL_STATUSES.has(o.status)) {
+        send("end", { status: o.status });
+        stop();
+      }
+    };
+    const poll = setInterval(async () => {
+      if (reading || closed) return;
+      reading = true;
+      try {
+        push(await trackOrder(ctx, userId, req.params.id));
+      } catch {
+        send("error", { message: "Tracking stopped. Reload the page to resume." });
+        stop();
+      } finally {
+        reading = false;
+      }
+    }, timing.pollMs);
+    const beat = setInterval(() => !closed && res.write(": heartbeat\n\n"), timing.heartbeatMs);
+    req.on("close", stop);
+    push(first);
   });
 
   router.post("/orders/:id/cancel", async (req: Request<{ id: string }>, res) => {

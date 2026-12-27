@@ -110,10 +110,46 @@ export type GenieMessage = {
   order?: OrderCard;
   error?: string;
   latency_ms?: number;
+  // A live order update (G3), shown in the chat but not stored with the conversation.
+  kind?: "status";
 };
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 export type Conversation = { configured: boolean; model: string | null; state: GenieState; messages: GenieMessage[]; pending_preview: PreviewCard | null };
 export type TurnResult = { message: GenieMessage; state: GenieState; cart: Cart | null; profile_updated?: boolean };
+
+// ---------- live order tracking (G3) ----------
+
+export type OrderStatusEvent = { order_id: string; status: string; restaurant: string; at: string | null; remaining_minutes: number; expected_delivery_at: string };
+export const FINAL_ORDER_STATUSES = ["DELIVERED", "CANCELLED"];
+
+// Follows one order's status over server-sent events, with the token in the header (never
+// the URL). Resolves when the order is delivered or cancelled; throws if the connection drops.
+export async function followOrder(orderId: string, onStatus: (e: OrderStatusEvent) => void, signal: AbortSignal): Promise<void> {
+  const token = getToken();
+  const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/events`, { headers: { accept: "text/event-stream", ...(token && { authorization: `Bearer ${token}` }) }, signal });
+  if (!res.ok || !res.body) throw new ApiError(res.status, "tracking_failed", `Tracking failed (${res.status})`);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) throw new ApiError(502, "tracking_dropped", "The tracking connection closed");
+    buffer += value;
+    let cut: number;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const event = /^event: (.+)$/m.exec(block)?.[1];
+      const data = /^data: (.+)$/m.exec(block)?.[1];
+      if (!event || !data) continue; // the heartbeat comment
+      if (event === "status") onStatus(JSON.parse(data) as OrderStatusEvent);
+      if (event === "end") {
+        void reader.cancel();
+        return;
+      }
+      if (event === "error") throw new ApiError(500, "tracking_failed", "Tracking stopped");
+    }
+  }
+}
 
 // ---------- streaming turns ----------
 

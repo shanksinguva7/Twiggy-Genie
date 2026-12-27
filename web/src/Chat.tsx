@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { api, ApiError, streamTurn, type Cart, type Conversation, type GenieEvent, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
+import { api, ApiError, FINAL_ORDER_STATUSES, followOrder, streamTurn, type Cart, type OrderStatusEvent, type Conversation, type GenieEvent, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
 import { progressLine, stepLine } from "./progress";
 import { describeStep, withoutIds } from "./steps";
 
@@ -41,6 +41,40 @@ export function Chat({ cart, onCart, onOrder, onProfile }: { cart: Cart | null; 
     if (lines?.length) setNames((n) => ({ ...n, ...Object.fromEntries(lines.map((l) => [l.dish_id, typeof l.name === "string" ? l.name : l.name.untrusted_text])) }));
   };
   useEffect(() => learn(cart?.lines), [cart]);
+
+  // G3: the order being followed. Set after "Order placed", or on load for an order still
+  // on its way, so a reload resumes. Each status change becomes a line in the chat.
+  const [tracked, setTracked] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ order_id: string; status: string }>("/orders/latest").then(
+      (o) => !FINAL_ORDER_STATUSES.includes(o.status) && setTracked(o.order_id),
+      () => undefined,
+    );
+  }, []);
+  useEffect(() => {
+    if (!tracked) return;
+    const stop = new AbortController();
+    const show = (e: OrderStatusEvent) => {
+      const text = statusLine(e);
+      if (!text) return;
+      const id = `status-${e.order_id}-${e.status}`;
+      setMessages((m) => (m.some((x) => x.id === id) ? m : [...m, { id, role: "assistant", kind: "status", text, created_at: e.at ?? new Date().toISOString() }]));
+      onOrder();
+    };
+    (async () => {
+      // Reconnect after a dropped connection until the order is delivered or cancelled.
+      for (let attempt = 0; !stop.signal.aborted && attempt < 20; attempt++) {
+        try {
+          await followOrder(tracked, show, stop.signal);
+          return;
+        } catch (e) {
+          if (stop.signal.aborted || (e instanceof ApiError && (e.status === 401 || e.status === 404))) return;
+          await new Promise((r) => setTimeout(r, 5_000));
+        }
+      }
+    })();
+    return () => stop.abort();
+  }, [tracked]);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
@@ -68,6 +102,7 @@ export function Chat({ cart, onCart, onOrder, onProfile }: { cart: Cart | null; 
     learn(r.cart?.lines);
     if (r.cart) onCart(r.cart);
     if (r.profile_updated) onProfile();
+    if (r.message.order) setTracked(r.message.order.order_id);
     if (r.message.order || r.message.trace?.some((t) => t.ok && (t.tool === "cancel_order" || t.tool === "track_order"))) onOrder();
   }
 
@@ -178,7 +213,7 @@ function Message(props: {
 }) {
   const { m } = props;
   return (
-    <div className={`msg ${m.role}${m.error ? " failed" : ""}`}>
+    <div className={`msg ${m.role}${m.error ? " failed" : ""}${m.kind === "status" ? " status" : ""}`}>
       <div className="bubble">{m.role === "assistant" ? withoutIds(m.text) : m.text}</div>
       {m.preview && <Preview p={m.preview} current={m.preview.ref === props.pendingRef && props.latest} busy={props.busy} onConfirm={props.onConfirm} onEdit={props.onEdit} />}
       {m.order && (
@@ -311,4 +346,23 @@ function Trace({ trace, latency, names }: { trace: TraceEntry[]; latency?: numbe
       </ol>
     </details>
   );
+}
+
+// One plain sentence per status. PLACED is skipped: the chat already said the order was placed.
+function statusLine(e: OrderStatusEvent): string | null {
+  const from = e.restaurant || "The restaurant";
+  switch (e.status) {
+    case "ACCEPTED":
+      return `${from} accepted your order.`;
+    case "PREPARING":
+      return `${from} is preparing your order.`;
+    case "OUT_FOR_DELIVERY":
+      return e.remaining_minutes > 0 ? `Your order is out for delivery, about ${e.remaining_minutes} minutes away.` : "Your order is out for delivery.";
+    case "DELIVERED":
+      return "Your order has been delivered. Enjoy your meal!";
+    case "CANCELLED":
+      return "Your order was cancelled.";
+    default:
+      return null;
+  }
 }

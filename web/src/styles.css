@@ -427,3 +427,10 @@ label {
 .live-trace li.bad code:first-of-type {
   text-decoration: line-through;
 }
+
+/* live order updates (G3) */
+.msg.status .bubble {
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13px;
+}

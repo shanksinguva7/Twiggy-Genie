@@ -13,7 +13,7 @@ import { CITY_AREAS } from "../eta";
 import { AddressInput, addressResponse, describeIssues, hasAddress, profileFields, ProfileInput, ProfilePatch, profileResponse, resolveAddress, toProfileValues, type AddressValues } from "../profile";
 import { DEFAULT_SIM_SPEED } from "../services/simulator";
 import { registerCatalogueRoutes } from "./catalogue";
-import { registerCommerceRoutes } from "./commerce";
+import { registerCommerceRoutes, type OrderStreamTiming } from "./commerce";
 import { createGenie, type GenieDeps } from "../genie/agent";
 import { registerGenieRoutes } from "./genie";
 
@@ -25,6 +25,8 @@ export type ApiDeps = {
   simSpeed?: number;
   // Genie's model and MCP endpoint. Without genie, its routes answer 503.
   genie?: Omit<GenieDeps, "db">;
+  // Live order tracking (G3): how often the stream re-reads the order, and the heartbeat.
+  orderStream?: OrderStreamTiming;
 };
 
 const BCRYPT_COST = 10;
@@ -77,7 +79,7 @@ function addressFor(city: string, address: z.output<typeof AddressInput>): Addre
 let dummyHash: Promise<string> | undefined;
 const getDummyHash = () => (dummyHash ??= bcrypt.hash(randomBytes(16).toString("hex"), BCRYPT_COST));
 
-export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 600, windowMs: 60_000 }, simSpeed = DEFAULT_SIM_SPEED, genie: genieDeps }: ApiDeps): Router {
+export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 600, windowMs: 60_000 }, simSpeed = DEFAULT_SIM_SPEED, genie: genieDeps, orderStream }: ApiDeps): Router {
   const router = Router();
   const auth = db ? createAuth({ db, clock }) : undefined;
   const genie = db && genieDeps ? createGenie({ db, ...genieDeps }) : undefined;
@@ -187,7 +189,7 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
     return { ctx: { db, clock, simSpeed }, auth };
   };
   registerCatalogueRoutes(router, serviceDeps);
-  registerCommerceRoutes(router, serviceDeps);
+  registerCommerceRoutes(router, serviceDeps, orderStream);
   registerGenieRoutes(router, () => ({ auth: deps().auth, genie, modelId: genieDeps?.modelId }));
 
   return router;
