@@ -22,3 +22,6 @@ export function progressLine(tools: { tool: string; by: string }[]): string {
   const last = tools.findLast((t) => !(t.by === "genie" && t.tool === "view_cart"));
   return (last && LINES[last.tool]) ?? THINKING;
 }
+
+// The line for one step while it runs ("Searching restaurants…").
+export const stepLine = (tool: string) => LINES[tool] ?? "Working…";

@@ -357,31 +357,22 @@ label {
 }
 .trace ol {
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding-left: 0;
+  list-style: none;
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
-.trace li.bad code:first-of-type {
-  color: var(--bad);
-}
-.trace .args {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.trace .code {
-  color: var(--bad);
+.trace .mark {
+  display: inline-block;
+  width: 1.2em;
+  color: var(--ok);
   font-weight: 600;
 }
-.by {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-radius: 4px;
-  padding: 0 4px;
-  background: var(--soft);
+.trace li.bad {
+  color: var(--bad);
 }
-.by.genie {
-  color: var(--ok);
+.trace li.bad .mark {
+  color: var(--bad);
 }
 
 /* side panel */

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 
 // The delivery address fields: a free-text line and the city's area, which ETAs are
-// measured from. Without an area, ETAs use the city centre.
+// measured from. Both are required at sign-up and on every profile save.
 
 let areasOnce: Promise<Record<string, string[]>> | undefined;
 const loadAreas = () => (areasOnce ??= api<{ areas: Record<string, string[]> }>("/areas", { token: null }).then((r) => r.areas));
@@ -23,13 +23,15 @@ export function AddressFields(props: { city: string; line: string; area: string;
   return (
     <div className="row">
       <label>
-        Delivery address <span className="muted">(optional)</span>
-        <input value={props.line} onChange={(e) => props.onLine(e.target.value)} maxLength={200} autoComplete="street-address" placeholder="Flat 4B, 12th Main Road" />
+        Delivery address
+        <input value={props.line} onChange={(e) => props.onLine(e.target.value)} required minLength={3} maxLength={200} autoComplete="street-address" placeholder="Flat 4B, 12th Main Road" />
       </label>
       <label>
         Area
-        <select value={props.area} onChange={(e) => props.onArea(e.target.value)} disabled={!props.line.trim()}>
-          <option value="">{props.city} city centre</option>
+        <select value={props.area} onChange={(e) => props.onArea(e.target.value)} required>
+          <option value="" disabled>
+            Choose an area
+          </option>
           {options.map((a) => (
             <option key={a}>{a}</option>
           ))}
@@ -39,5 +41,5 @@ export function AddressFields(props: { city: string; line: string; area: string;
   );
 }
 
-// The body field for the API: null (no address) when the line is empty.
-export const addressBody = (line: string, area: string) => (line.trim() ? { line: line.trim(), ...(area && { area }) } : null);
+// The address for the API body.
+export const addressBody = (line: string, area: string) => ({ line: line.trim(), area });

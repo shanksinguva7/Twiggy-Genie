@@ -52,7 +52,9 @@ export function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (
         </label>
       </div>
       <AddressFields city={city} line={line} area={area} onLine={setLine} onArea={setArea} />
-      <p className="muted small">Delivery times are measured from {profile.eta_from}.</p>
+      <p className="muted small">
+        Delivery times are measured from {profile.eta_from}.{!profile.address?.area && " Add your delivery address and area to save your profile."}
+      </p>
       {error && <p className="error">{error}</p>}
       <button className="primary">Save profile</button>
     </form>

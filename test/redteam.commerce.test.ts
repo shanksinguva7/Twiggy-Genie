@@ -24,6 +24,9 @@ afterAll(async () => {
 });
 
 type Who = { token: string; userId: string };
+// A profile save needs an address (test users are in Bengaluru).
+const HOME = { line: "1 Test Road", area: "MG Road" };
+
 async function newUser(user: Parameters<typeof createUser>[0] = {}): Promise<Who> {
   const userId = await createUser(user);
   return { userId, token: await createAuth({ db: state.db, clock: state.clock }).issueToken(userId) };
@@ -167,7 +170,7 @@ describe("red team: the atomic consume refuses on every condition by itself", ()
 describe("red team: re-checks at placement", () => {
   dbIt("an allergen added to the profile after preview blocks the order", async () => {
     const { who, id } = await readyToPlace({}, "DTEST03");
-    expect((await call("PUT", "/api/me/profile", who, { allergens: ["milk"] })).status).toBe(200);
+    expect((await call("PUT", "/api/me/profile", who, { allergens: ["milk"], address: HOME })).status).toBe(200);
     const r = await place(who, id);
     expect([r.status, r.body.error.code]).toEqual([409, "ALLERGEN_CONFLICT"]);
     expect(r.body.error.violations).toEqual([expect.objectContaining({ code: "ALLERGEN", dish_id: "DTEST03", allergen: "dairy" })]);
@@ -177,7 +180,7 @@ describe("red team: re-checks at placement", () => {
 
   dbIt("a diet change after preview blocks the order", async () => {
     const { who, id } = await readyToPlace({}, "DTEST04");
-    await call("PUT", "/api/me/profile", who, { diet: "veg" });
+    await call("PUT", "/api/me/profile", who, { diet: "veg", address: HOME });
     expect((await place(who, id)).body.error.code).toBe("DIET_CONFLICT");
     expect(await orderCount(who)).toBe(0);
   });
@@ -238,7 +241,7 @@ describe("red team: ownership and unsafe adds", () => {
   dbIt("set mode and PATCH can't raise the quantity of a dish that became unsafe", async () => {
     const who = await newUser();
     await add(who, "DTEST03");
-    await call("PUT", "/api/me/profile", who, { allergens: ["dairy"] });
+    await call("PUT", "/api/me/profile", who, { allergens: ["dairy"], address: HOME });
     expect((await call("POST", "/api/cart/items", who, { dish_id: "DTEST03", quantity: 3, mode: "set" })).body.error.code).toBe("ALLERGEN_CONFLICT");
     expect((await call("PATCH", "/api/cart/items/DTEST03", who, { quantity: 2 })).body.error.code).toBe("ALLERGEN_CONFLICT");
     // Removing it is always allowed.

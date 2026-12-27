@@ -57,6 +57,8 @@ describe("at most 10 of one dish", () => {
     expect(portionsAsked("two masala dosas please")).toBe(2);
     expect(portionsAsked("3 x idli")).toBe(3);
     expect(portionsAsked("15 lemon rice")).toBe(10);
+    expect(portionsAsked("change my budget to 800 and find me lemon rice")).toBeNull();
+    expect(tooManyOfOne("set my budget to 1500 and order 2 dosas")).toBeNull();
     for (const m of ["chicken biryani for two", "dinner for 12 people", "a dessert under 150", "dosa in 30 minutes", "egg fried rice please", "one dosa"]) expect(portionsAsked(m), m).toBeNull();
   });
 

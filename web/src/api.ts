@@ -113,7 +113,7 @@ export type GenieMessage = {
 };
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 export type Conversation = { configured: boolean; model: string | null; state: GenieState; messages: GenieMessage[]; pending_preview: PreviewCard | null };
-export type TurnResult = { message: GenieMessage; state: GenieState; cart: Cart | null };
+export type TurnResult = { message: GenieMessage; state: GenieState; cart: Cart | null; profile_updated?: boolean };
 
 // ---------- streaming turns ----------
 

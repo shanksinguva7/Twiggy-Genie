@@ -64,7 +64,7 @@ export function App() {
         />
       )}
       <main className="layout">
-        <Chat onCart={setCart} onOrder={() => setOrderVersion((v) => v + 1)} />
+        <Chat cart={cart} onCart={setCart} onOrder={() => setOrderVersion((v) => v + 1)} onProfile={() => api<Me>("/me").then(setMe, () => undefined)} />
         <CartPanel cart={cart} orderVersion={orderVersion} />
       </main>
     </div>

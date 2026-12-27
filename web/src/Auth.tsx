@@ -23,7 +23,7 @@ export function Auth({ onToken }: { onToken: (token: string) => void }) {
       const body =
         mode === "login"
           ? { email, password }
-          : { email, password, diet, city, allergens: splitList(allergens), ...(budget.trim() && { budget: Number(budget) }), ...(line.trim() && { address: addressBody(line, area) }) };
+          : { email, password, diet, city, allergens: splitList(allergens), ...(budget.trim() && { budget: Number(budget) }), address: addressBody(line, area) };
       const { token } = await api<{ token: string }>(mode === "login" ? "/auth/login" : "/auth/register", { body, token: null });
       onToken(token);
     } catch (err) {

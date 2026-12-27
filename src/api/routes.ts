@@ -10,7 +10,7 @@ import { users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { rateLimit } from "../http/rateLimit";
 import { CITY_AREAS } from "../eta";
-import { AddressInput, addressResponse, describeIssues, NO_ADDRESS, profileFields, ProfileInput, ProfilePatch, profileResponse, resolveAddress, toProfileValues, type AddressValues } from "../profile";
+import { AddressInput, addressResponse, describeIssues, hasAddress, profileFields, ProfileInput, ProfilePatch, profileResponse, resolveAddress, toProfileValues, type AddressValues } from "../profile";
 import { DEFAULT_SIM_SPEED } from "../services/simulator";
 import { registerCatalogueRoutes } from "./catalogue";
 import { registerCommerceRoutes } from "./commerce";
@@ -38,7 +38,7 @@ const Password = z
   .min(8, "must be at least 8 characters")
   .refine((p) => Buffer.byteLength(p, "utf8") <= 72, "must be at most 72 bytes");
 
-const RegisterBody = z.object({ email: Email, password: Password, ...profileFields, address: AddressInput.optional() });
+const RegisterBody = z.object({ email: Email, password: Password, ...profileFields, address: AddressInput });
 const LoginBody = z.object({ email: z.string({ error: "is required" }), password: z.string({ error: "is required" }) });
 
 function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
@@ -67,8 +67,7 @@ const meResponse = (u: AuthUser) => ({
 });
 
 // The address checked against the profile's city; a 400 when its area isn't one of the city's.
-function addressFor(city: string, address: z.output<typeof AddressInput> | null | undefined): AddressValues {
-  if (!address) return NO_ADDRESS;
+function addressFor(city: string, address: z.output<typeof AddressInput>): AddressValues {
   const r = resolveAddress(city, address);
   if (typeof r === "string") throw new HttpError(400, "invalid_request", r);
   return r;
@@ -154,10 +153,15 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
     const { db, auth } = deps();
     const user = await auth.authenticate(req);
     const patch = parseBody(ProfilePatch, req.body);
-    // An address belongs to its city: a new city without a new address clears it.
+    // Every save needs a full address. An address belongs to its city, so a new city needs a new one.
     const city = patch.city ?? user.city;
-    const address =
-      patch.address !== undefined ? addressFor(city, patch.address) : patch.city !== undefined && patch.city !== user.city ? NO_ADDRESS : undefined;
+    if (!patch.address && !hasAddress(user)) {
+      throw new HttpError(400, "invalid_request", "address: required: add a delivery address line and area to save your profile");
+    }
+    if (!patch.address && city !== user.city) {
+      throw new HttpError(400, "invalid_request", `address: required: give a delivery address in ${city} when you change the city`);
+    }
+    const address = patch.address ? addressFor(city, patch.address) : undefined;
     const [updated] = await db
       .update(users)
       .set({

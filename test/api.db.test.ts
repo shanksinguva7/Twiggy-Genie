@@ -223,7 +223,7 @@ describe("isolation: user id comes only from the token", () => {
     expect((await me(b, `/api/me?user_id=${meA.id}&id=${meA.id}`)).body.id).toBe(meB.id);
 
     // An id in the body is ignored; only B's own row changes.
-    const res = await srv.fetch("/api/me/profile", json("PUT", { user_id: meA.id, id: meA.id, city: "Mumbai" }, b));
+    const res = await srv.fetch("/api/me/profile", json("PUT", { user_id: meA.id, id: meA.id, city: "Mumbai", address: { line: "7 Hill Road", area: "Bandra West" } }, b));
     expect(res.status).toBe(200);
     expect(((await res.json()) as Me).id).toBe(meB.id);
     expect((await me(b)).body.profile.city).toBe("Mumbai");
@@ -240,9 +240,13 @@ describe("PUT /api/me/profile", () => {
       return { status: res.status, body: (await res.json()) as Me & { error?: { code: string; message: string } } };
     };
 
-    expect((await put({ allergens: ["milk", "Prawns"] })).body.profile).toMatchObject({ allergens: ["dairy", "shellfish"], diet: "veg", city: "Delhi" });
+    // An eval user has no address, so its first save must add one.
+    const noAddress = await put({ allergens: ["milk"] });
+    expect(noAddress.status).toBe(400);
+    expect(noAddress.body.error?.message).toMatch(/^address: required/);
+    expect((await put({ allergens: ["milk", "Prawns"], address: { line: "3 Lodhi Road", area: "Connaught Place" } })).body.profile).toMatchObject({ allergens: ["dairy", "shellfish"], diet: "veg", city: "Delhi" });
     expect((await put({ budget: null })).body.profile).toMatchObject({ budget: null, effective_budget: 500 });
-    expect((await put({ budget: "250.50", city: "Madras" })).body.profile).toMatchObject({ budget: 250.5, city: "Chennai" });
+    expect((await put({ budget: "250.50", city: "Madras", address: { line: "9 Beach Road", area: "T Nagar" } })).body.profile).toMatchObject({ budget: 250.5, city: "Chennai" });
 
     const badDiet = await put({ diet: "vegan" });
     expect(badDiet.status).toBe(400);
@@ -272,36 +276,54 @@ describe("delivery address", () => {
     expect(await profileOf(token)).toMatchObject({ address: null, eta_from: "Bengaluru city centre" });
   });
 
-  dbIt("sign-up takes an address; its area is checked against the city and named canonically", async () => {
-    const r = await register({ address: { line: "  Flat 4B,\n 12th Main  ", area: "koramangala" } });
+  dbIt("sign-up requires an address line and an area; the area is checked against the city and named canonically", async () => {
+    const r = await register({ address: { line: "  Flat 4B,\u0007 12th Main  ", area: "koramangala" } });
     expect(r.status).toBe(201);
     expect(await profileOf(r.token!)).toMatchObject({ address: { line: "Flat 4B, 12th Main", area: "Koramangala" }, eta_from: "Koramangala, Bengaluru" });
 
-    const lineOnly = await register({ address: { line: "Flat 9, MG Road" } });
-    expect(await profileOf(lineOnly.token!)).toMatchObject({ address: { line: "Flat 9, MG Road", area: null }, eta_from: "Bengaluru city centre" });
-    expect(await profileOf((await register({})).token!)).toMatchObject({ address: null, eta_from: "Bengaluru city centre" });
+    const none = await register({});
+    expect(none.status).toBe(400);
+    expect(none.error?.message).toMatch(/address: required: give a delivery address line and area/);
+    expect((await register({ address: { line: "Flat 9, MG Road" } })).status).toBe(400);
+    expect((await register({ address: { line: "Flat 9, MG Road", area: "" } })).status).toBe(400);
+    expect((await register({ address: null })).status).toBe(400);
 
     const wrongCity = await register({ address: { line: "Flat 1", area: "Bandra West" } });
     expect(wrongCity.status).toBe(400);
     expect(wrongCity.error?.message).toMatch(/address\.area: must be one of Koramangala, .* for Bengaluru/);
+    // An unserved city has no delivery areas, so it can't sign up (the eval token still takes it).
+    expect((await register({ city: "Shimla", address: { line: "Flat 1", area: "Mall Road" } })).error?.message).toMatch(/Shimla has no delivery areas/);
     // Only a line and an area: coordinates can't be smuggled in.
-    expect((await register({ address: { line: "Flat 1", lat: 51.5237, lng: -0.1585 } })).status).toBe(400);
-    expect((await register({ address: { line: "x" } })).status).toBe(400);
+    expect((await register({ address: { line: "Flat 1", area: "Koramangala", lat: 51.5237, lng: -0.1585 } })).status).toBe(400);
+    expect((await register({ address: { line: "x", area: "Koramangala" } })).status).toBe(400);
   });
 
-  dbIt("the profile editor sets, clears and moves the address; a new city without one clears it", async () => {
-    const { token } = await register({});
+  dbIt("every profile save needs an address; a new city needs a new one, and it can't be removed", async () => {
+    const { token } = await register({ address: { line: "22 Residency Road", area: "MG Road" } });
     const put = async (body: unknown) => {
       const res = await srv.fetch("/api/me/profile", json("PUT", body, token));
-      return { status: res.status, body: (await res.json()) as { profile: { address: unknown; eta_from: string; city: string } } };
+      return { status: res.status, body: (await res.json()) as { profile: { address: unknown; eta_from: string; city: string }; error?: { message: string } } };
     };
-    expect((await put({ address: { line: "22 Residency Road", area: "MG Road" } })).body.profile).toMatchObject({ address: { line: "22 Residency Road", area: "MG Road" }, eta_from: "MG Road, Bengaluru" });
-    expect((await put({ budget: 600 })).body.profile).toMatchObject({ address: { area: "MG Road" } });
-    expect((await put({ city: "Bengaluru" })).body.profile).toMatchObject({ address: { area: "MG Road" } });
-    expect((await put({ city: "Mumbai" })).body.profile).toMatchObject({ city: "Mumbai", address: null, eta_from: "Mumbai city centre" });
-    expect((await put({ city: "Pune", address: { line: "5 North Main Road", area: "Koregaon Park" } })).body.profile).toMatchObject({ eta_from: "Koregaon Park, Pune" });
+    expect((await put({ budget: 600 })).body.profile).toMatchObject({ address: { line: "22 Residency Road", area: "MG Road" }, eta_from: "MG Road, Bengaluru" });
+    expect((await put({ address: { line: "1 Sankey Road", area: "Malleshwaram" } })).body.profile).toMatchObject({ eta_from: "Malleshwaram, Bengaluru" });
+    expect((await put({ city: "Bengaluru" })).body.profile).toMatchObject({ address: { area: "Malleshwaram" } });
+    const moved = await put({ city: "Mumbai" });
+    expect(moved.status).toBe(400);
+    expect(moved.body.error?.message).toMatch(/address: required: give a delivery address in Mumbai/);
+    expect((await put({ city: "Pune", address: { line: "5 North Main Road", area: "Koregaon Park" } })).body.profile).toMatchObject({ city: "Pune", eta_from: "Koregaon Park, Pune" });
     expect((await put({ address: { line: "5 North Main Road", area: "Koramangala" } })).status).toBe(400);
-    expect((await put({ address: null })).body.profile).toMatchObject({ address: null, eta_from: "Pune city centre" });
+    expect((await put({ address: null })).status).toBe(400);
+    expect((await put({ address: { line: "5 North Main Road" } })).status).toBe(400);
+    expect((await me(token)).body.profile).toMatchObject({ city: "Pune", address: { line: "5 North Main Road", area: "Koregaon Park" } });
+  });
+
+  dbIt("an older account without an address keeps working until it saves its profile", async () => {
+    const token = await evalToken({ diet: "veg", city: "Bengaluru" });
+    expect(await profileOf(token)).toMatchObject({ address: null, eta_from: "Bengaluru city centre" });
+    expect((await srv.fetch("/api/cart", { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
+    const save = await srv.fetch("/api/me/profile", json("PUT", { diet: "jain" }, token));
+    expect(save.status).toBe(400);
+    expect((await profileOf(token)).diet).toBe("veg");
   });
 
   dbIt("GET /api/areas lists each city's areas without a token", async () => {
@@ -313,11 +335,13 @@ describe("delivery address", () => {
   });
 });
 
+const PUNE_ADDRESS = { line: "5 North Main Road", area: "Koregaon Park" };
+
 describe("register and login", () => {
   dbIt("register returns {token}; email is stored lowercased; password only as a bcrypt hash", async () => {
     const email = uniqueEmail();
     const password = "correct horse battery";
-    const res = await srv.fetch("/api/auth/register", json("POST", { email: `  ${email.toUpperCase()} `, password, diet: "jain", city: "Pune" }));
+    const res = await srv.fetch("/api/auth/register", json("POST", { email: `  ${email.toUpperCase()} `, password, diet: "jain", city: "Pune", address: PUNE_ADDRESS }));
     expect(res.status).toBe(201);
     const { token } = (await res.json()) as { token: string };
     await trackOwner(token);
@@ -330,24 +354,24 @@ describe("register and login", () => {
 
   dbIt("duplicate email (any case) -> 409 email_taken", async () => {
     const email = uniqueEmail();
-    const first = await srv.fetch("/api/auth/register", json("POST", { email, password: "password-1", diet: "veg", city: "Pune" }));
+    const first = await srv.fetch("/api/auth/register", json("POST", { email, password: "password-1", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));
     await trackOwner(((await first.json()) as { token: string }).token);
-    const dup = await srv.fetch("/api/auth/register", json("POST", { email: email.toUpperCase(), password: "password-2", diet: "veg", city: "Pune" }));
+    const dup = await srv.fetch("/api/auth/register", json("POST", { email: email.toUpperCase(), password: "password-2", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));
     expect(dup.status).toBe(409);
     expect(((await dup.json()) as { error: { code: string } }).error.code).toBe("email_taken");
   });
 
   dbIt("rejects a short password and a bad email with 400", async () => {
-    const short = await srv.fetch("/api/auth/register", json("POST", { email: uniqueEmail(), password: "1234567", diet: "veg", city: "Pune" }));
+    const short = await srv.fetch("/api/auth/register", json("POST", { email: uniqueEmail(), password: "1234567", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));
     expect(short.status).toBe(400);
     expect(((await short.json()) as { error: { message: string } }).error.message).toMatch(/password: must be at least 8/);
-    const bad = await srv.fetch("/api/auth/register", json("POST", { email: "nope", password: "12345678", diet: "veg", city: "Pune" }));
+    const bad = await srv.fetch("/api/auth/register", json("POST", { email: "nope", password: "12345678", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));
     expect(bad.status).toBe(400);
   });
 
   dbIt("login returns a working token; failures don't reveal whether the email exists", async () => {
     const email = uniqueEmail();
-    const reg = await srv.fetch("/api/auth/register", json("POST", { email, password: "s3cret-pass", diet: "veg", city: "Pune" }));
+    const reg = await srv.fetch("/api/auth/register", json("POST", { email, password: "s3cret-pass", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));
     await trackOwner(((await reg.json()) as { token: string }).token);
 
     const ok = await srv.fetch("/api/auth/login", json("POST", { email: email.toUpperCase(), password: "s3cret-pass" }));

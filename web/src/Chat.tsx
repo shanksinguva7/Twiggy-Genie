@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, ApiError, streamTurn, type Cart, type Conversation, type GenieEvent, type GenieMessage, type PreviewCard, type TraceEntry, type TurnResult } from "./api";
-import { progressLine } from "./progress";
+import { progressLine, stepLine } from "./progress";
+import { describeStep, withoutIds } from "./steps";
 
 // The turn in progress, built from streamed events: tool calls as they start and finish,
 // and the reply text so far. The final message replaces it.
@@ -25,7 +26,7 @@ function step(live: Live, e: GenieEvent): Live {
 
 const SUGGESTIONS = ["Order something spicy under ₹300 that arrives in 30 minutes", "Show me South Indian places nearby", "Where is my order?"];
 
-export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: () => void }) {
+export function Chat({ cart, onCart, onOrder, onProfile }: { cart: Cart | null; onCart: (c: Cart) => void; onOrder: () => void; onProfile: () => void }) {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<GenieMessage[]>([]);
   const [pending, setPending] = useState<PreviewCard | null>(null);
@@ -34,6 +35,12 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
   const [error, setError] = useState<string | null>(null);
   const [editHint, setEditHint] = useState(false);
   const [live, setLive] = useState<Live | null>(null);
+  // Dish names by id, from carts and previews, so the trace can name a dish instead of its id.
+  const [names, setNames] = useState<Record<string, string>>({});
+  const learn = (lines: { dish_id: string; name: string | { untrusted_text: string } }[] | undefined) => {
+    if (lines?.length) setNames((n) => ({ ...n, ...Object.fromEntries(lines.map((l) => [l.dish_id, typeof l.name === "string" ? l.name : l.name.untrusted_text])) }));
+  };
+  useEffect(() => learn(cart?.lines), [cart]);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
@@ -42,6 +49,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
       .then((c) => {
         setConv(c);
         setMessages(c.messages);
+        for (const m of c.messages) learn(m.preview?.lines);
         setPending(c.state === "AWAITING_CONFIRMATION" ? c.pending_preview : null);
       })
       .catch((e) => setError(e instanceof ApiError ? e.message : "Could not load the conversation"));
@@ -56,7 +64,10 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
   function apply(r: TurnResult) {
     setMessages((m) => [...m, r.message]);
     setPending(r.state === "AWAITING_CONFIRMATION" ? (r.message.preview ?? null) : null);
+    learn(r.message.preview?.lines);
+    learn(r.cart?.lines);
     if (r.cart) onCart(r.cart);
+    if (r.profile_updated) onProfile();
     if (r.message.order || r.message.trace?.some((t) => t.ok && (t.tool === "cancel_order" || t.tool === "track_order"))) onOrder();
   }
 
@@ -118,6 +129,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
             key={m.id}
             m={m}
             latest={i === messages.length - 1}
+            names={names}
             pendingRef={pending?.ref ?? null}
             busy={disabled}
             onOption={send}
@@ -129,7 +141,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
             onTrack={() => send("Where is my order?")}
           />
         ))}
-        {busy && <LiveTurn live={live} />}
+        {busy && <LiveTurn live={live} names={names} />}
         <div ref={end} />
       </div>
       {error && <p className="error">{error}</p>}
@@ -156,6 +168,7 @@ export function Chat({ onCart, onOrder }: { onCart: (c: Cart) => void; onOrder: 
 function Message(props: {
   m: GenieMessage;
   latest: boolean;
+  names: Record<string, string>;
   pendingRef: string | null;
   busy: boolean;
   onOption: (s: string) => void;
@@ -166,7 +179,7 @@ function Message(props: {
   const { m } = props;
   return (
     <div className={`msg ${m.role}${m.error ? " failed" : ""}`}>
-      <div className="bubble">{m.text}</div>
+      <div className="bubble">{m.role === "assistant" ? withoutIds(m.text) : m.text}</div>
       {m.preview && <Preview p={m.preview} current={m.preview.ref === props.pendingRef && props.latest} busy={props.busy} onConfirm={props.onConfirm} onEdit={props.onEdit} />}
       {m.order && (
         <div className="order-card">
@@ -190,7 +203,7 @@ function Message(props: {
           ))}
         </div>
       )}
-      {m.trace && m.trace.length > 0 && <Trace trace={m.trace} latency={m.latency_ms} />}
+      {m.trace && m.trace.length > 0 && <Trace trace={m.trace} latency={m.latency_ms} names={props.names} />}
     </div>
   );
 }
@@ -219,7 +232,7 @@ function Preview({ p, current, busy, onConfirm, onEdit }: { p: PreviewCard; curr
       </div>
       {p.warnings.map((w) => (
         <p key={w.code} className="note">
-          {w.message}
+          {withoutIds(w.message)}
         </p>
       ))}
       {highValue && <p className="note strong">{p.high_value_confirmed ? "Above ₹2,000: confirm once more to place it." : "Above ₹2,000: you'll be asked to confirm twice."}</p>}
@@ -241,12 +254,12 @@ function Preview({ p, current, busy, onConfirm, onEdit }: { p: PreviewCard; curr
 
 // One friendly line while Genie works ("Searching restaurants…"), or the reply as it
 // streams. The tool calls themselves are in a trace that stays closed unless opened.
-function LiveTurn({ live }: { live: Live | null }) {
+function LiveTurn({ live, names }: { live: Live | null; names: Record<string, string> }) {
   const tools = live?.tools ?? [];
   return (
     <div className="msg assistant live">
       {live?.text ? (
-        <p aria-live="polite">{live.text}</p>
+        <p aria-live="polite">{withoutIds(live.text)}</p>
       ) : (
         <p className="thinking" aria-live="polite">
           {progressLine(tools)}
@@ -259,13 +272,7 @@ function LiveTurn({ live }: { live: Live | null }) {
           </summary>
           <ol>
             {tools.map((t, i) => (
-              <li key={i} className={t.entry && !t.entry.ok ? "bad" : ""}>
-                <div>
-                  <span className={`by ${t.by}`}>{t.by === "model" ? "model" : "app"}</span> <code>{t.tool}</code>{" "}
-                  {!t.entry ? <span className="muted">running…</span> : t.entry.ok ? "✓" : <span className="code">{t.entry.error_code}</span>}
-                </div>
-                {Object.keys(t.args).length > 0 && <code className="args">{JSON.stringify(t.args)}</code>}
-              </li>
+              <StepRow key={i} text={t.entry ? describeStep(t.entry, names) : stepLine(t.tool)} ok={t.entry ? t.entry.ok : undefined} />
             ))}
           </ol>
         </details>
@@ -274,27 +281,32 @@ function LiveTurn({ live }: { live: Live | null }) {
   );
 }
 
-function Trace({ trace, latency }: { trace: TraceEntry[]; latency?: number }) {
-  const count = (by: TraceEntry["by"], label: string) => {
-    const n = trace.filter((t) => t.by === by).length;
-    return n ? `${n} ${label} call${n === 1 ? "" : "s"}` : "";
-  };
-  const label = [count("model", "model"), count("genie", "app")].filter(Boolean).join(", ");
+// One step: a plain sentence, marked as done, failed or still running.
+function StepRow({ text, ok }: { text: string; ok: boolean | undefined }) {
+  const mark = ok === undefined ? "…" : ok ? "✓" : "✗";
+  const label = ok === undefined ? "running" : ok ? "done" : "failed";
+  return (
+    <li className={ok === false ? "bad" : ""}>
+      <span className="mark" aria-label={label}>
+        {mark}
+      </span>{" "}
+      {text}
+    </li>
+  );
+}
+
+function Trace({ trace, latency, names }: { trace: TraceEntry[]; latency?: number; names: Record<string, string> }) {
+  const failed = trace.filter((t) => !t.ok).length;
   return (
     <details className="trace">
       <summary>
-        {label}
+        {trace.length} step{trace.length === 1 ? "" : "s"}
+        {failed > 0 && `, ${failed} failed`}
         {latency !== undefined && ` · ${(latency / 1000).toFixed(1)} s`}
       </summary>
       <ol>
         {trace.map((t, i) => (
-          <li key={i} className={t.ok ? "" : "bad"}>
-            <div>
-              <span className={`by ${t.by}`}>{t.by === "model" ? "model" : "app"}</span> <code>{t.tool}</code> {t.ok ? "✓" : <span className="code">{t.error_code}</span>}
-            </div>
-            {Object.keys(t.args).length > 0 && <code className="args">{JSON.stringify(t.args)}</code>}
-            {t.summary && <div className="muted small">{t.summary}</div>}
-          </li>
+          <StepRow key={i} text={describeStep(t, names)} ok={t.ok} />
         ))}
       </ol>
     </details>

@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { jsonSchema, stepCountIs, streamText, tool, type LanguageModel, type ModelMessage, type ToolSet } from "ai";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AuthUser } from "../auth/tokens";
 import type { Db } from "../db/client";
-import { genieConversations, genieMessages } from "../db/schema";
+import { genieConversations, genieMessages, users } from "../db/schema";
 import { HttpError } from "../http/errors";
-import { profileResponse } from "../profile";
+import { DEFAULT_BUDGET_PAISE, MAX_BUDGET_RUPEES, profileResponse } from "../profile";
+import { budgetChange, nothingButBudget, type BudgetChange } from "./budget";
 import { agreesToEmpty, asksToEmptyCart, MAX_PER_DISH, mentionsPerDishLimit, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "./cartRules";
 import { labelFor, MAX_OFFERED, NO_CHOICES, resolveChoice, updateChoices, type Choices, type OfferedDish } from "./choices";
 import { ungrounded, vocabulary } from "./grounding";
@@ -41,6 +42,8 @@ import { asksToPlace, pairingHint, plainText, sentenceStream, withoutPlaceQuesti
 //   come from any restaurant; picking a dish from another one replaces the cart, which the
 //   offer says, and only the pick does it. Asking for more than 10 of a dish gets the
 //   limit stated in the reply (cartRules.ts).
+// - "Change my budget to 800" saves a new default budget on the profile, read from the
+//   user's own message only, never from a tapped option or dish label (budget.ts).
 
 export type GenieState = "BROWSING" | "BUILDING_CART" | "AWAITING_CONFIRMATION";
 
@@ -84,7 +87,8 @@ export type GenieEvent =
   | { type: "text"; text: string }
   | { type: "text_reset" };
 export type Emit = (event: GenieEvent) => void;
-export type TurnResult = { message: GenieMessage; state: GenieState; cart: Record<string, any> | null };
+// profile_updated: the turn changed the profile (a new default budget), so the UI reloads it.
+export type TurnResult = { message: GenieMessage; state: GenieState; cart: Record<string, any> | null; profile_updated?: boolean };
 export type ConversationView = { state: GenieState; messages: GenieMessage[]; pending_preview: PreviewCard | null };
 
 export type GenieDeps = {
@@ -341,7 +345,45 @@ export function createGenie(deps: GenieDeps) {
     return { message, state, cart };
   }
 
+  // A message that is one of the options Genie just showed (ask_user or offer_dishes) was
+  // written by the model or built from restaurant data, not by the user.
+  async function isOptionTap(userId: string, text: string): Promise<boolean> {
+    const [row] = await db
+      .select({ data: genieMessages.data })
+      .from(genieMessages)
+      .where(and(eq(genieMessages.userId, userId), eq(genieMessages.role, "assistant")))
+      .orderBy(desc(genieMessages.createdAt))
+      .limit(1);
+    const options = (row?.data as MessageData | undefined)?.question?.options ?? [];
+    const said = text.trim().toLowerCase();
+    return options.some((o) => o.trim().toLowerCase() === said);
+  }
+
+  // Saves the new default budget and says what changed.
+  async function saveBudget(user: AuthUser, change: BudgetChange, discarded: boolean): Promise<{ user: AuthUser; notice: string; updated: boolean }> {
+    const after = discarded ? ' I\'ve set the order summary aside: say "show my order" to see it again.' : "";
+    if (change.paise === null) {
+      return { user, notice: `I can't set that budget: it must be a positive amount in rupees, up to Rs ${rs(MAX_BUDGET_RUPEES)}.${after}`, updated: false };
+    }
+    const old = user.budgetPaise;
+    if (old === change.paise) return { user, notice: `Your default budget is already Rs ${rs(old / 100)}.${after}`, updated: false };
+    await db.update(users).set({ budgetPaise: change.paise }).where(eq(users.id, user.id));
+    const was = old === null ? `it wasn't set, so Rs ${rs(DEFAULT_BUDGET_PAISE / 100)} applied` : `it was Rs ${rs(old / 100)}`;
+    return { user: { ...user, budgetPaise: change.paise }, notice: `Done: your default budget is now Rs ${rs(change.paise / 100)} (${was}).${after}`, updated: true };
+  }
+
+  // A reply code wrote without the model (a budget change and nothing else).
+  async function noticeTurn(user: AuthUser, conv: Conversation, userText: string, text: string): Promise<TurnResult> {
+    const userAt = new Date();
+    await saveMessage(user.id, "user", userText, {}, userAt);
+    const history = (conv.history as ModelMessage[]).concat({ role: "user", content: userText }, { role: "assistant", content: text });
+    await saveConversation(user.id, { limits: conv.limits, choices: conv.choices, history: trim(history) });
+    const message = await saveMessage(user.id, "assistant", text, {}, new Date(Math.max(Date.now(), userAt.getTime() + 1)));
+    return { message, state: conv.state as GenieState, cart: null };
+  }
+
   // justPicked: the offered dish this message picked (a tap, "the second one", its name).
+  // notice: a sentence code adds before the reply (a budget change).
   async function modelTurn(
     user: AuthUser,
     conv: Conversation,
@@ -351,6 +393,7 @@ export function createGenie(deps: GenieDeps) {
     emit?: Emit,
     earlier: TraceEntry[] = [],
     justPicked: string | null = null,
+    notice: string | null = null,
   ): Promise<TurnResult> {
     const userAt = new Date();
     await saveMessage(user.id, "user", userText, {}, userAt);
@@ -706,6 +749,7 @@ ${LAST_STEP_NOTE}` } : undefined),
     }
     if (card && !asksToPlace(text)) text = `${text} Place this order? Say yes, or tell me what to change.`.trim();
     if (!text) text = card ? "Here's your order. Place this order? Say yes, or tell me what to change." : "Sorry, I couldn't work that out. Could you say it another way?";
+    if (notice) text = `${notice} ${text}`;
 
     const after = await call("view_cart", {});
     cart = after.ok ? after.data : null;
@@ -749,25 +793,40 @@ ${LAST_STEP_NOTE}` } : undefined),
       return exclusive(user.id, async () => {
         let conv = await loadConversation(user.id);
         const justPicked = resolveChoice((conv.choices as Choices).offered, text);
-        conv = { ...conv, limits: updateLimits(conv.limits as Limits, text), choices: updateChoices(conv.choices as Choices, text) };
-        const confirming = conv.state === "AWAITING_CONFIRMATION" && conv.pendingConfirmationId !== null && isConfirmation(text);
+        // "Change my budget to 800", from the user's own words only: a tapped dish or option
+        // carries text the model or a restaurant wrote.
+        const budget = justPicked === null && !(await isOptionTap(user.id, text)) ? budgetChange(text) : null;
+        // The budget phrase is a profile change, not a limit for this order.
+        const limitText = budget ? text.replace(budget.phrase, " ") : text;
+        conv = { ...conv, limits: updateLimits(conv.limits as Limits, limitText), choices: updateChoices(conv.choices as Choices, text) };
+        const confirming = !budget && conv.state === "AWAITING_CONFIRMATION" && conv.pendingConfirmationId !== null && isConfirmation(text);
         // "Empty my cart", or a yes right after Genie asked whether to: code empties it.
         const emptying = !confirming && (wantsEmptyCart(text) || (asksToEmptyCart(lastReply(conv)) && agreesToEmpty(text)));
         const emptyOnly = emptying && nothingButEmpty(text);
-        if (!confirming && !emptyOnly && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
+        const budgetOnly = budget !== null && nothingButBudget(text, budget);
+        if (!confirming && !emptyOnly && !budgetOnly && !deps.model) throw new HttpError(503, "genie_unavailable", "Genie has no language model configured (set GEMINI_API_KEY)");
         const mcp = await openMcp(deps.mcpUrl(), token);
         try {
           if (confirming) return await confirmPending(user, conv, mcp, text, emit);
-          if (conv.state === "AWAITING_CONFIRMATION") {
+          const discarded = conv.state === "AWAITING_CONFIRMATION";
+          if (discarded) {
             // Not a yes: the preview is discarded and the message goes to the model.
             await saveConversation(user.id, { state: "BUILDING_CART", pendingConfirmationId: null, pendingPreview: null });
             conv = { ...conv, state: "BUILDING_CART", pendingConfirmationId: null, pendingPreview: null };
           }
-          if (emptyOnly) return await emptiedTurn(user, conv, mcp, text, emit);
-          // "Empty my cart and find me a dosa": empty it, then the model takes the rest.
-          const earlier: TraceEntry[] = [];
-          if (emptying) await emptyCart(mcp, earlier, emit);
-          return await modelTurn(user, conv, mcp, text, deps.model!, emit, earlier, justPicked);
+          let notice: string | null = null;
+          let profileUpdated = false;
+          if (budget) ({ user, notice, updated: profileUpdated } = await saveBudget(user, budget, discarded));
+          let result: TurnResult;
+          if (budgetOnly) result = await noticeTurn(user, conv, text, notice!);
+          else if (emptyOnly) result = await emptiedTurn(user, conv, mcp, text, emit);
+          else {
+            // "Empty my cart and find me a dosa": empty it, then the model takes the rest.
+            const earlier: TraceEntry[] = [];
+            if (emptying) await emptyCart(mcp, earlier, emit);
+            result = await modelTurn(user, conv, mcp, text, deps.model!, emit, earlier, justPicked, notice);
+          }
+          return profileUpdated ? { ...result, profile_updated: true } : result;
         } finally {
           await mcp.close();
         }

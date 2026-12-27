@@ -1,4 +1,5 @@
 import { MAX_QUANTITY } from "../services/cart";
+import { budgetChange } from "./budget";
 import { isConfirmation } from "./matcher";
 
 // Cart requests Genie handles in code, without the model.
@@ -66,8 +67,11 @@ const EDIT_TO_COUNT =
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 
 // Every count of a dish the message asks for: "10 paneer biryanis", "15 x dosa", "two
-// dosas", "15 plates of biryani", "make it 15". Money, times and party sizes aren't counts.
-function dishCounts(text: string): number[] {
+// dosas", "15 plates of biryani", "make it 15". Money, times, party sizes and a new default
+// budget ("change my budget to 800 and ...") aren't counts.
+function dishCounts(message: string): number[] {
+  const budget = budgetChange(message);
+  const text = budget ? message.replace(budget.phrase, " ") : message;
   const counts: number[] = [];
   const edit = EDIT_TO_COUNT.exec(text);
   if (edit) counts.push(Number(edit[1]));
