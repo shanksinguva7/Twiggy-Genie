@@ -48,6 +48,12 @@ const ASKS_TO_EMPTY =
   /\b(?:empty|clear|replace|reset)\b[^.?!]*\bcart\b[^.!]*\?|\bcart\b[^.?!]*\b(?:emptied|cleared|replaced)\b[^.!]*\?|\bstart\s+(?:a\s+)?(?:new|fresh)\s+cart\b[^.!]*\?/i;
 export const asksToEmptyCart = (reply: string) => ASKS_TO_EMPTY.test(reply);
 
+// An edit of a dish already in the cart, with no dish named: "make it two", "change that to
+// 3", "one more", "double it". With an empty cart there is nothing to edit.
+const EDITS_CART =
+  /^\s*(?:(?:ok|okay|please|pls|actually|and)[,\s]+)*(?:(?:make|change|set|update|turn)\s+(?:it|that|them|this|those|these|mine)\s+(?:to\s+|into\s+)?(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|double)|double\s+(?:it|that|them)|(?:add\s+)?(?:one|1)\s+more|another\s+one|remove\s+(?:it|that|one))\b(?:\s+(?:please|pls|now))?[\s.!?]*$/i;
+export const editsCart = (text: string) => EDITS_CART.test(text);
+
 // Twiggy takes at most this many of one dish per order.
 export const MAX_PER_DISH = MAX_QUANTITY;
 

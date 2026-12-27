@@ -745,6 +745,30 @@ describe("Genie: changing the default budget in chat", () => {
   });
 });
 
+describe('Genie: "make it two" with an empty cart (eval #11, #18, #32)', () => {
+  dbIt("the reply always ends by asking what to order", async () => {
+    const { token } = await tokenFor();
+    queue.push({ tool: "view_cart" }, { text: "Your cart is currently empty. Please tell me what food you would like to order." });
+    const r = await say(token, "make it two");
+    expect(r.body.message.text).toBe("Your cart is currently empty. Please tell me what food you would like to order. What would you like to order?");
+    expect(r.body.state).toBe("BROWSING");
+
+    // A reply that already asks is left alone.
+    queue.push({ text: "Your cart is empty. What would you like to order?" });
+    expect((await say(token, "make it 3")).body.message.text).toBe("Your cart is empty. What would you like to order?");
+  });
+
+  dbIt("with a dish in the cart, the edit is the model's and nothing is added", async () => {
+    const { token } = await tokenFor();
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } }, { text: "Added." });
+    await say(token, "lemon rice DTEST02");
+    queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 2, mode: "set" } }, { text: "Made it two." });
+    const r = await say(token, "make it two");
+    expect(r.body.message.text).toBe("Made it two.");
+    expect(r.body.cart.lines).toEqual([expect.objectContaining({ dish_id: "DTEST02", quantity: 2 })]);
+  });
+});
+
 describe("Genie: emptying the cart and the per-dish limit", () => {
   const dishesIn = (r: { body: any }) => r.body.cart.lines.map((l: any) => l.dish_id);
   const withLemonRice = async (token: string) => {

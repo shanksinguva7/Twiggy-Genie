@@ -8,7 +8,7 @@ import { genieConversations, genieMessages, users } from "../db/schema";
 import { HttpError } from "../http/errors";
 import { DEFAULT_BUDGET_PAISE, MAX_BUDGET_RUPEES, profileResponse } from "../profile";
 import { budgetChange, nothingButBudget, type BudgetChange } from "./budget";
-import { agreesToEmpty, asksToEmptyCart, MAX_PER_DISH, mentionsPerDishLimit, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "./cartRules";
+import { agreesToEmpty, asksToEmptyCart, editsCart, MAX_PER_DISH, mentionsPerDishLimit, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "./cartRules";
 import { labelFor, MAX_OFFERED, NO_CHOICES, resolveChoice, updateChoices, type Choices, type OfferedDish } from "./choices";
 import { ungrounded, vocabulary } from "./grounding";
 import { checkCart, hasLimits, narrowSearch, updateLimits, type CartFacts, type DishFacts, type Limits } from "./limits";
@@ -753,6 +753,9 @@ ${LAST_STEP_NOTE}` } : undefined),
 
     const after = await call("view_cart", {});
     cart = after.ok ? after.data : null;
+    // "Make it two" with an empty cart has nothing to edit, so the reply always ends by
+    // asking what to order (eval #11, #18, #32: the model sometimes only said "pick a dish first").
+    if (editsCart(userText) && !cart?.lines?.length && !card && !question && !/\?\s*$/.test(text)) text = `${text} What would you like to order?`;
     const state: GenieState = card ? "AWAITING_CONFIRMATION" : stateForCart(cart);
     await saveConversation(user.id, {
       state,

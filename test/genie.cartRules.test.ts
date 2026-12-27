@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreesToEmpty, asksToEmptyCart, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "../src/genie/cartRules";
+import { agreesToEmpty, asksToEmptyCart, editsCart, nothingButEmpty, perDishLimitNote, portionsAsked, tooManyOfOne, wantsEmptyCart } from "../src/genie/cartRules";
 import { progressLine, THINKING } from "../web/src/progress";
 
 describe("emptying the cart", () => {
@@ -32,6 +32,13 @@ describe("emptying the cart", () => {
     expect(asksToEmptyCart("I emptied your cart.")).toBe(false);
     for (const m of ["yes", "haan", "yes, empty it", "ok", "empty it", "clear my cart"]) expect(agreesToEmpty(m), m).toBe(true);
     for (const m of ["no", "no, keep it", "yes?", "keep my cart"]) expect(agreesToEmpty(m), m).toBe(false);
+  });
+});
+
+describe("an edit of the cart with no dish named", () => {
+  it('recognises "make it two" and its kin, and not a request for food', () => {
+    for (const m of ["make it two", "Make it 2 please", "ok, make that three", "change it to 4", "one more", "add one more", "double it", "another one", "remove it"]) expect(editsCart(m), m).toBe(true);
+    for (const m of ["make it two lemon rice", "make it spicy", "two lemon rice", "make it under 300", "find me biryani", "yes"]) expect(editsCart(m), m).toBe(false);
   });
 });
 
