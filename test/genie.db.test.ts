@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 import { createApp } from "../src/app";
 import { createAuth } from "../src/auth/tokens";
-import { genieConversations, orders, restaurants, users } from "../src/db/schema";
+import { dishes, genieConversations, orders, restaurants, users } from "../src/db/schema";
 import { MAX_STEPS } from "../src/genie/agent";
 import { useCommerceDb, type TestUser } from "./helpers/commerce";
 import { startServer, type TestServer } from "./helpers/http";
@@ -742,6 +742,50 @@ describe("Genie: changing the default budget in chat", () => {
     queue.push({ text: "Hi." });
     await say(token, "hello");
     expect((calls[0]!.tools ?? []).map((t) => t.name).sort()).toEqual(["add_to_cart", "ask_user", "cancel_order", "get_menu", "offer_dishes", "preview_order", "search_restaurants", "track_order", "view_cart"]);
+  });
+});
+
+describe('Genie: "swap the paneer for something less spicy" (M4)', () => {
+  dbIt("reads the same menu below the paneer's spice, offers the milder dish, swaps on the pick, and still waits for a yes", async () => {
+    // The fixtures all have spice 2: make the paneer hot and the lemon rice mild for this test.
+    await state.db.update(dishes).set({ spiceLevel: 4 }).where(eq(dishes.id, "DTEST03"));
+    await state.db.update(dishes).set({ spiceLevel: 1 }).where(eq(dishes.id, "DTEST02"));
+    try {
+      const { id, token } = await tokenFor({ diet: "veg" });
+      queue.push({ tool: "add_to_cart", args: { dish_id: "DTEST03", quantity: 1 } }, { text: "Added the paneer thali." });
+      await say(token, "paneer thali DTEST03");
+
+      queue.push({ tool: "get_menu", args: { restaurant_id: "RTEST1", max_spice: 3 } }, { tool: "offer_dishes", args: { question: "Which milder dish would you like instead?", dish_ids: ["DTEST02"] } });
+      const offered = await say(token, "swap the paneer for something less spicy");
+      expect(toolsOf(offered)).toEqual(["genie:view_cart", "model:get_menu", "model:offer_dishes", "genie:view_cart"]);
+      // The paneer (spice 4) is above the cap, so the menu the model read leaves it out.
+      const menu = await srv!.fetch("/api/restaurants/RTEST1/menu?max_spice=3", { headers: { authorization: `Bearer ${token}` } });
+      const names = ((await menu.json()) as any).dishes.map((d: any) => d.name.untrusted_text ?? d.name);
+      expect(names).toContain("Test Lemon Rice");
+      expect(names).not.toContain("Test Paneer Thali");
+      const label: string = offered.body.message.question.options[0];
+      expect(label).toMatch(/^Test Lemon Rice · Test Kitchen One · Rs 300/);
+      // Nothing is swapped before the user picks.
+      expect(offered.body.cart.lines.map((l: any) => l.dish_id)).toEqual(["DTEST03"]);
+
+      queue.push(
+        { tool: "add_to_cart", args: { dish_id: "DTEST03", quantity: 0, mode: "set" } },
+        { tool: "add_to_cart", args: { dish_id: "DTEST02", quantity: 1 } },
+        { tool: "preview_order" },
+        { text: "Swapped the paneer thali for lemon rice (spice 1)." },
+      );
+      const swapped = await say(token, label);
+      expect(swapped.body.state).toBe("AWAITING_CONFIRMATION");
+      expect(swapped.body.message.preview.lines).toEqual([expect.objectContaining({ dish_id: "DTEST02", quantity: 1 })]);
+      expect(await ordersOf(id)).toEqual([]);
+
+      const placed = await say(token, "yes");
+      expect(placed.body.message.order).toBeTruthy();
+      expect((await ordersOf(id)).length).toBe(1);
+    } finally {
+      await state.db.update(dishes).set({ spiceLevel: 2 }).where(eq(dishes.id, "DTEST03"));
+      await state.db.update(dishes).set({ spiceLevel: 2 }).where(eq(dishes.id, "DTEST02"));
+    }
   });
 });
 
