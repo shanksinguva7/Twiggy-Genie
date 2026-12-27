@@ -7,6 +7,30 @@ Twiggy is a food delivery app in 6 Indian cities. This repo is its commerce API,
 - MCP endpoint: `/mcp`
 - Health check: `/health`
 
+## Test login
+
+Log in at https://twiggy-genie-sasank.azurewebsites.net with:
+- Email: `<TEST_EMAIL>`
+- Password: `<TEST_PASSWORD>`
+
+Or sign up with any email. For the MCP server, get a token from `POST /api/eval/token` (see [Get a test token](#get-a-test-token)).
+
+## Feature status
+
+| Feature | Status | Notes |
+|---|---|---|
+| M1 Auth and profile | Done | Sign-up and login. The profile holds a delivery address (a line plus one of 6 areas per city), diet, allergens and a default budget. Every cart and order has one owner, and another user's id gives `NOT_FOUND`. |
+| M2 Commerce API | Done | Search filters on cuisine, veg, price, rating and ETA. ETA is prep time plus distance-based travel. The order lifecycle is computed from the clock when read, not by a background ticker. A closed restaurant rejects orders. |
+| M3 MCP server | Done | 8 tools with Zod input and output schemas, Streamable HTTP at `/mcp`, a bearer token per user, and no place without a valid, unexpired confirmation id. Checked on the live URL with the MCP Inspector CLI, `npm run mcp:smoke` and Claude Code. The Claude Desktop and Cursor configs below have not been tested. |
+| M4 Genie agent | Done | Streaming chat on the same tools, "make it two", at most one clarifying question, and always a preview and a yes before ordering. "Swap the paneer for something less spicy" is supported in the prompt and by `get_menu`'s spice cap, but no test or eval intent covers it. A clarifying question for "make it two" with an empty cart is missed in some runs (eval #18). |
+| M5 Guardrails in code | Done | Allergens, diet, the ₹2,000 re-ask, closed restaurants, the confirmation id and injected restaurant text are enforced in server code, under every MCP client. |
+| M6 Evals | Done | `npm run eval` runs all 40 intents and reports task success, constraint violations, tool calls, latency and cost. The last full run passed 39 of 40 with 0 violations (results below). |
+| G1 Streaming and trace | Done | The reply streams a sentence at a time, cleaned before it is sent, not token by token. Each tool call shows its name, arguments and a short result in a collapsible trace. |
+| G2 Preference memory | Not done | |
+| G3 Live tracking | Not done | Tracking works when the user asks ("where is my order?"). Status changes are not pushed into the chat. |
+| Bonus: Hinglish | Partial | Limits, picks, confirmations and cart requests are understood in Hinglish ("300 se kam", "haan", "cart khali karo"), and Genie replies in the user's language. Unit and scripted-model tests cover it. No eval intent is in Hinglish, and it hasn't been checked separately on the live URL. |
+| Bonus: voice, group orders, time-of-day or weather suggestions | Not done | |
+
 ## Local setup
 
 You need Node 22 or later and Docker. A Gemini key from [Google AI Studio](https://aistudio.google.com/apikey) is needed only for Genie's chat and the evals.
@@ -249,3 +273,22 @@ The main ones, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md). A fe
 - **Profile:** one Zod schema for every endpoint. Allergens go through one alias table (milk → dairy, cashew → tree_nut), and unknown ones are kept as sanitised tokens. A missing budget means an effective ₹500.
 - **The profile budget warns; chat limits block.** The dataset's budget is a default, and a user may ask for more, so going over it is a warning on the preview. A limit the user states in chat ("under 300") is enforced.
 - **Client IP:** `TRUST_PROXY` is the number of proxy hops to trust, so per-IP rate limits work behind Azure's proxy.
+
+## AI usage log
+
+**Tools.** Claude Code (Anthropic's coding agent) was the only AI tool used to build this. Gemini (`gemini-3.5-flash-lite`) is the model Genie runs on, not a development tool.
+
+**What Claude Code did:**
+- Wrote nearly all the code from my stage prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. 62 of the 63 commits carry its co-author line, and the one that doesn't only adds a gitignore entry.
+- Wrote the tests and the eval harness, including the independent checker, and ran both against the local database.
+- Audited the dataset (`docs/data-audit.md`) and drafted the README, ARCHITECTURE.md and the grader hints.
+- Diagnosed the eval failures and proposed the fixes in the tables above.
+- Packaged and deployed to Azure with the az CLI after the first deploy, and ran the smoke and live checks.
+- Scanned every commit for keys, tokens and database URLs before each push.
+
+**What I did:**
+- Wrote `docs/PLAN.md`: the scope, the stages, the cut list and the M, G and bonus priorities.
+- Wrote the prompt for each stage, with its constraints: never test against Neon, never print keys, scan before pushing, revert if a change isn't stable.
+- Reviewed the output and made the decisions where the plan and a prompt disagreed. Examples: accept an unknown city, a ₹500 default budget, deferring and then adding the address, Azure instead of Railway, and the repo layout.
+- Created the Azure App Service, the Neon database and the Gemini key, and did the first deploy.
+- Connected Claude Code to the live `/mcp` as a real MCP client.

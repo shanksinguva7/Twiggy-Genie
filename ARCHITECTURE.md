@@ -178,3 +178,20 @@ A rule in a prompt can be argued around, forgotten or overridden by injected tex
 **Health checks.** `GET /health` never touches the database, so a slow database can't fail a deploy. `GET /health/db` checks the database.
 
 **Secrets.** Secrets live only in the host's app settings and a gitignored `.env`. Logs never print them.
+
+## Trade-offs
+
+Each choice below has a cost, which is accepted for what it buys.
+
+- **Rules in code over a freer agent.** Picks, limits, grounded options and the confirmation id are all checked in code. So a weak or misled model can't order the wrong thing. The costs are more steps (about 4.1 model tool calls per intent, against 3.4 before these rules) and a stiffer flow: the user taps a dish even when a strong model would have picked well.
+- **A small, cheap model.** `gemini-3.5-flash-lite` with minimal thinking costs about $0.34 per 40-intent run at paid prices and answers in about 3 to 5 s a turn. It varies on the same input, though (eval #18 and #39, "make it two" with an empty cart), and the free tier's 500 requests a day allows about two full runs.
+- **Hand-written parsers over the model for limits, picks and yes.** Regexes for English and Hinglish are fast, testable and can't be argued with. But they only know the phrasings in their tests, so an unusual wording is missed: it is ignored rather than misread, and the model still sees the message.
+- **One process.** Genie's turn lock, the rate limiters and the loopback MCP client live in memory. That keeps the deploy to one App Service and no Redis, but the app can't scale out as it is.
+- **A stateless MCP server.** A fresh server per request needs no session store and survives restarts. It can't push anything to the client, so tracking is pull only (G3 isn't built).
+- **Lifecycle computed on read.** The status is a function of the clock, so no background job runs and a restart loses nothing. An order changes status only when someone reads it, and a push would need a ticker.
+- **Areas instead of a geocoder.** An address places the customer at one of 6 area centres per city. That needs no external API, and ETAs are deterministic and testable, but they are only as precise as the area.
+- **Cross-city dishes are allowed, with a warning.** A grader token in any city may call `get_menu` on R001 or add D0001, which are in Bengaluru, so those calls work and are marked `deliverable: false` instead of being rejected. The cost is that such a cart can be previewed and placed with only an `OUT_OF_CITY` warning.
+- **The profile budget warns; chat limits block.** The dataset's one budget is a default, and a user may want more, so it doesn't block. A limit said in chat does. So a guardrail test that relies on the profile budget alone gets a warning, not a refusal.
+- **Text-only history.** Earlier tool results are not replayed to the model, only the recent dishes, the cart and the picks, so prompts stay small. The model searches again when it needs an earlier result, which adds tool calls.
+- **`NOT_FOUND` for another user's ids.** It never confirms that an id exists, at the cost of a less helpful error when a real user mistypes their own order id.
+- **An independent eval checker.** `evals/checker.ts` re-implements the allergen, diet and budget checks from the raw data instead of importing `src/policy`. That duplicates code, but a shared bug would otherwise pass both the guardrails and the eval.
