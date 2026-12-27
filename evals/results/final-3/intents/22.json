@@ -1,0 +1,138 @@
+{
+  "id": 22,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 475,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "ce4f4078-1a14-49cd-8b06-8c872a4e33dd",
+      "restaurant_id": "R076",
+      "total_rupees": 572,
+      "lines": [
+        {
+          "dish_id": "D1880",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 6443,
+      "throttle_ms": 3480,
+      "ms": 2963,
+      "text": "Which chicken biryani would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9919,
+        "output_tokens": 78
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which chicken biryani would you like?",
+        "options": [
+          "Hyderabadi Chicken Biryani · Tiffin Express 76 · Rs 286 · rated 4.7 · 28 min",
+          "Hyderabadi Chicken Biryani (Large) · Royal Corner 4 · Rs 286 · rated 4.1 · 32 min",
+          "Hyderabadi Chicken Biryani (Large) · Masala Point 100 · Rs 228 · rated 3.9 · 35 min",
+          "Hyderabadi Chicken Biryani (Combo) · Urban Express 28 · Rs 272 · rated 3.6 · 37 min"
+        ]
+      }
+    },
+    {
+      "user": "Hyderabadi Chicken Biryani · Tiffin Express 76 · Rs 286 · rated 4.7 · 28 min",
+      "status": 200,
+      "wall_ms": 37380,
+      "throttle_ms": 30051,
+      "ms": 7329,
+      "text": "I have added 2 portions of Hyderabadi Chicken Biryani for Rs 572, arriving in 28 minutes. Note that this is over your Rs 500 budget. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14970,
+        "output_tokens": 83
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 572,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1880"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 103,
+      "throttle_ms": 0,
+      "ms": 103,
+      "text": "Order placed with Tiffin Express 76: Rs 572, arriving in about 28 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "ce4f4078-1a14-49cd-8b06-8c872a4e33dd",
+        "total_rupees": 572
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 5352,
+      "throttle_ms": 3147,
+      "ms": 2205,
+      "text": "Your order has been placed and is currently waiting to be accepted by the restaurant.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9422,
+        "output_tokens": 26
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:25:03.471Z"
+}

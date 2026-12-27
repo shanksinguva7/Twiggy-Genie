@@ -1,0 +1,143 @@
+{
+  "id": 35,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Pune"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 202,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "7953df24-9db5-46e6-b360-86e15e539d88",
+      "restaurant_id": "R017",
+      "total_rupees": 228,
+      "lines": [
+        {
+          "dish_id": "D0410",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 8073,
+      "throttle_ms": 5753,
+      "ms": 2320,
+      "text": "Here are some vegetarian and dairy-free dinner options under 350 rupees:",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11654,
+        "output_tokens": 99
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some vegetarian and dairy-free dinner options under 350 rupees:",
+        "options": [
+          "Chole Bhature (Combo) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 30 min",
+          "Veg Hakka Noodles · Grill Cafe 59 · Rs 184 · rated 4.6 · 38 min",
+          "Masala Dosa · Tiffin Cafe 71 · Rs 272 · rated 4.1 · 44 min",
+          "Veg Manchurian (Special) · Dosa Point 35 · Rs 272 · rated 4 · 30 min"
+        ]
+      }
+    },
+    {
+      "user": "Chole Bhature (Combo) · Masala Kitchen 17 · Rs 228 · rated 4.7 · 30 min",
+      "status": 200,
+      "wall_ms": 11724,
+      "throttle_ms": 8397,
+      "ms": 3327,
+      "text": "1 portion of Chole Bhature (Combo) from Masala Kitchen 17 comes to Rs 228 with a 30-minute ETA. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16302,
+        "output_tokens": 75
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 228,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0410"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 103,
+      "throttle_ms": 0,
+      "ms": 103,
+      "text": "Order placed with Masala Kitchen 17: Rs 228, arriving in about 30 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "7953df24-9db5-46e6-b360-86e15e539d88",
+        "total_rupees": 228
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4522,
+      "throttle_ms": 2533,
+      "ms": 1989,
+      "text": "Your order has been placed and is currently waiting for the restaurant to accept it, with about 30 minutes remaining.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10339,
+        "output_tokens": 34
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:32:21.839Z"
+}

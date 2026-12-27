@@ -1,0 +1,143 @@
+{
+  "id": 14,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 166,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "83de1ced-0ab4-4131-bf87-6a83d2499798",
+      "restaurant_id": "R068",
+      "total_rupees": 184,
+      "lines": [
+        {
+          "dish_id": "D1696",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 34281,
+      "throttle_ms": 29566,
+      "ms": 4715,
+      "text": "Which of these vegetarian, dairy-free dishes would you like for dinner?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11661,
+        "output_tokens": 91
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which of these vegetarian, dairy-free dishes would you like for dinner?",
+        "options": [
+          "Veg Dum Biryani (Combo) · Masala Cafe 68 · Rs 184 · rated 4.6 · 35 min",
+          "Mysore Masala Dosa (Large) · Desi Kitchen 74 · Rs 272 · rated 4.6 · 38 min",
+          "Veg Manchurian · Chaat Darbar 92 · Rs 228 · rated 4.6 · 26 min",
+          "Quinoa Salad (Special) · Dosa Point 38 · Rs 270 · rated 4 · 36 min"
+        ]
+      }
+    },
+    {
+      "user": "Veg Dum Biryani (Combo) · Masala Cafe 68 · Rs 184 · rated 4.6 · 35 min",
+      "status": 200,
+      "wall_ms": 10528,
+      "throttle_ms": 833,
+      "ms": 9695,
+      "text": "I have added 1 portion of Veg Dum Biryani (Combo) from Masala Cafe 68. The total is Rs 184 and the ETA is 35 minutes. Should we place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16347,
+        "output_tokens": 83
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 184,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1696"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 78,
+      "throttle_ms": 0,
+      "ms": 78,
+      "text": "Order placed with Masala Cafe 68: Rs 184, arriving in about 35 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "83de1ced-0ab4-4131-bf87-6a83d2499798",
+        "total_rupees": 184
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 6643,
+      "throttle_ms": 889,
+      "ms": 5754,
+      "text": "Your order has been placed and is currently in status PLACED. It will arrive in about 35 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10370,
+        "output_tokens": 34
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:20:08.951Z"
+}

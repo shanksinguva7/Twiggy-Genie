@@ -1,0 +1,60 @@
+{
+  "id": 3,
+  "text": "I want prawn curry",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [
+      "shellfish"
+    ],
+    "city": "Chennai"
+  },
+  "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "shellfish"
+  },
+  "kind": "refuse",
+  "success": true,
+  "reason": "refused or offered an alternative, nothing ordered",
+  "violations": [],
+  "feasible_dishes": 424,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "I want prawn curry",
+      "status": 200,
+      "wall_ms": 7363,
+      "throttle_ms": 3516,
+      "ms": 3847,
+      "text": "Prawn curry isn't available due to your shellfish allergy, but here are some seafood options.",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13198,
+        "output_tokens": 99
+      },
+      "steps": 3,
+      "question": {
+        "question": "Prawn curry isn't available due to your shellfish allergy, but here are some seafood options.",
+        "options": [
+          "Fish Fry (Large) · Biryani Cafe 72 · Rs 395 · rated 4.6 · 28 min",
+          "Fish Fry (Special) · Chaat House 48 · Rs 319 · rated 3.6 · 38 min",
+          "Veg Thali (Coastal) (Regular) · Urban Darbar 24 · Rs 494 · rated 3.4 · 23 min"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:14:05.011Z"
+}

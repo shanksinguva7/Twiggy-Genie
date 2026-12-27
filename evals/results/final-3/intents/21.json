@@ -1,0 +1,143 @@
+{
+  "id": 21,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Delhi"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 160,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "a64fb312-80e3-4447-90c8-5cbaed753fbc",
+      "restaurant_id": "R021",
+      "total_rupees": 92,
+      "lines": [
+        {
+          "dish_id": "D0505",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 7783,
+      "throttle_ms": 5225,
+      "ms": 2558,
+      "text": "Here are some vegetarian dishes without dairy under Rs 350. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11646,
+        "output_tokens": 96
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some vegetarian dishes without dairy under Rs 350. Which one would you like?",
+        "options": [
+          "Vada Pav · Dosa Cafe 21 · Rs 92 · rated 4.7 · 23 min",
+          "Chole Bhature (Regular) · Dragon Express 9 · Rs 272 · rated 4.7 · 35 min",
+          "Dabeli · Chaat Corner 45 · Rs 136 · rated 4.4 · 34 min",
+          "Veg Manchurian · Royal Point 3 · Rs 231 · rated 4.2 · 28 min"
+        ]
+      }
+    },
+    {
+      "user": "Vada Pav · Dosa Cafe 21 · Rs 92 · rated 4.7 · 23 min",
+      "status": 200,
+      "wall_ms": 9544,
+      "throttle_ms": 5265,
+      "ms": 4279,
+      "text": "1 portion of Vada Pav from Dosa Cafe 21 comes to Rs 92 with an ETA of 23 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16203,
+        "output_tokens": 70
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 92,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0505"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 100,
+      "throttle_ms": 0,
+      "ms": 100,
+      "text": "Order placed with Dosa Cafe 21: Rs 92, arriving in about 23 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "a64fb312-80e3-4447-90c8-5cbaed753fbc",
+        "total_rupees": 92
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7004,
+      "throttle_ms": 4347,
+      "ms": 2657,
+      "text": "Your order has been placed and is currently awaiting preparation. It is expected to arrive in about 23 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10290,
+        "output_tokens": 33
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:24:14.143Z"
+}

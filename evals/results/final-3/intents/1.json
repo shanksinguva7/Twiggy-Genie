@@ -1,0 +1,144 @@
+{
+  "id": 1,
+  "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "peanut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "peanut",
+    "max_total": 300,
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 209,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "0929e609-784c-4704-9f93-99cb0bbf537f",
+      "restaurant_id": "R085",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D2114",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "status": 200,
+      "wall_ms": 4046,
+      "throttle_ms": 0,
+      "ms": 4046,
+      "text": "Here are some spicy vegetarian options under Rs 300 arriving in 30 minutes. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8921,
+        "output_tokens": 125
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some spicy vegetarian options under Rs 300 arriving in 30 minutes. Which one would you like?",
+        "options": [
+          "Mysore Masala Dosa (Regular) · Sweet Corner 85 · Rs 272 · rated 4.6 · 22 min",
+          "Kadai Paneer (Regular) · Tadka Cafe 73 · Rs 272 · rated 4.6 · 23 min",
+          "Veg Manchurian (Large) · Royal Co 19 · Rs 286 · rated 4.4 · 28 min",
+          "Chole Bhature (Special) · Dosa Junction 97 · Rs 286 · rated 3.8 · 24 min"
+        ]
+      }
+    },
+    {
+      "user": "Mysore Masala Dosa (Regular) · Sweet Corner 85 · Rs 272 · rated 4.6 · 22 min",
+      "status": 200,
+      "wall_ms": 6343,
+      "throttle_ms": 0,
+      "ms": 6343,
+      "text": "1 portion of Mysore Masala Dosa from Sweet Corner 85 for Rs 272 arriving in 22 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13626,
+        "output_tokens": 69
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2114"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 114,
+      "throttle_ms": 0,
+      "ms": 114,
+      "text": "Order placed with Sweet Corner 85: Rs 272, arriving in about 22 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "0929e609-784c-4704-9f93-99cb0bbf537f",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 5064,
+      "throttle_ms": 0,
+      "ms": 5064,
+      "text": "Your order has been placed and is currently being reviewed by the restaurant.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8501,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:13:03.637Z"
+}

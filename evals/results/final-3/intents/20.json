@@ -1,0 +1,142 @@
+{
+  "id": 20,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 21,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "38cab92d-a1ee-4a96-b539-b2c4516a11ab",
+      "restaurant_id": "R050",
+      "total_rupees": 136,
+      "lines": [
+        {
+          "dish_id": "D1228",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 14652,
+      "throttle_ms": 5149,
+      "ms": 9503,
+      "text": "No desserts are available under Rs 150 right now. Would you like to try some street food instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 18320,
+        "output_tokens": 91
+      },
+      "steps": 4,
+      "question": {
+        "question": "",
+        "options": [
+          "Pani Puri · Spice Point 50 · Rs 136 · rated 4.4 · 27 min",
+          "Dabeli (Regular) · Dosa Cafe 8 · Rs 143 · rated 4.2 · 38 min"
+        ]
+      }
+    },
+    {
+      "user": "Pani Puri · Spice Point 50 · Rs 136 · rated 4.4 · 27 min",
+      "status": 200,
+      "wall_ms": 8920,
+      "throttle_ms": 5487,
+      "ms": 3433,
+      "text": "1 portion of Pani Puri from Spice Point 50 comes to Rs 136 with a 27-minute ETA. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 12968,
+        "output_tokens": 69
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 136,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1228"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 122,
+      "throttle_ms": 0,
+      "ms": 122,
+      "text": "Order placed with Spice Point 50: Rs 136, arriving in about 27 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "38cab92d-a1ee-4a96-b539-b2c4516a11ab",
+        "total_rupees": 136
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 32099,
+      "throttle_ms": 29719,
+      "ms": 2380,
+      "text": "Your order is currently placed and expected in about 27 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8339,
+        "output_tokens": 24
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:23:49.657Z"
+}

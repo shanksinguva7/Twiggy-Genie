@@ -1,0 +1,138 @@
+{
+  "id": 36,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Chennai"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 475,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "e8a918be-1161-4df7-bce9-7539c051bf44",
+      "restaurant_id": "R108",
+      "total_rupees": 456,
+      "lines": [
+        {
+          "dish_id": "D2697",
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 32738,
+      "throttle_ms": 29699,
+      "ms": 3039,
+      "text": "Which chicken biryani would you like for two?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9940,
+        "output_tokens": 80
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which chicken biryani would you like for two?",
+        "options": [
+          "Hyderabadi Chicken Biryani (Large) · Grill Darbar 108 · Rs 228 · rated 4.6 · 27 min",
+          "Hyderabadi Chicken Biryani (Special) · Masala House 60 · Rs 231 · rated 4.2 · 34 min",
+          "Hyderabadi Chicken Biryani · Tadka Point 84 · Rs 231 · rated 3.5 · 37 min",
+          "Hyderabadi Chicken Biryani · Desi House 12 · Rs 409 · rated 3.2 · 31 min"
+        ]
+      }
+    },
+    {
+      "user": "Hyderabadi Chicken Biryani (Large) · Grill Darbar 108 · Rs 228 · rated 4.6 · 27 min",
+      "status": 200,
+      "wall_ms": 12913,
+      "throttle_ms": 2828,
+      "ms": 10085,
+      "text": "Added 2 portions of Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 for Rs 456 with an ETA of 27 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14973,
+        "output_tokens": 80
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 456,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2697"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 98,
+      "throttle_ms": 0,
+      "ms": 98,
+      "text": "Order placed with Grill Darbar 108: Rs 456, arriving in about 27 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "e8a918be-1161-4df7-bce9-7539c051bf44",
+        "total_rupees": 456
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7643,
+      "throttle_ms": 3673,
+      "ms": 3970,
+      "text": "Your order is placed and is expected to arrive in about 27 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9464,
+        "output_tokens": 26
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:33:15.283Z"
+}

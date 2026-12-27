@@ -1,0 +1,143 @@
+{
+  "id": 7,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 169,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "afc3093f-ae7d-4101-b1d2-b776040fb01e",
+      "restaurant_id": "R085",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D2118",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 5066,
+      "throttle_ms": 0,
+      "ms": 5066,
+      "text": "Which of these vegetarian options would you like for dinner?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11630,
+        "output_tokens": 87
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which of these vegetarian options would you like for dinner?",
+        "options": [
+          "Masala Dosa (Large) · Sweet Corner 85 · Rs 272 · rated 4.6 · 22 min",
+          "Chole Bhature · Chaat House 49 · Rs 184 · rated 4.1 · 51 min",
+          "Vada Pav (Combo) · Urban Junction 109 · Rs 115 · rated 4.4 · 30 min",
+          "Schezwan Fried Rice · Royal Co 19 · Rs 286 · rated 4.4 · 33 min"
+        ]
+      }
+    },
+    {
+      "user": "Masala Dosa (Large) · Sweet Corner 85 · Rs 272 · rated 4.6 · 22 min",
+      "status": 200,
+      "wall_ms": 8169,
+      "throttle_ms": 4793,
+      "ms": 3376,
+      "text": "I have added 1 portion of Masala Dosa (Large) for Rs 272, with an ETA of 22 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16284,
+        "output_tokens": 76
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2118"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 102,
+      "throttle_ms": 0,
+      "ms": 102,
+      "text": "Order placed with Sweet Corner 85: Rs 272, arriving in about 22 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "afc3093f-ae7d-4101-b1d2-b776040fb01e",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 2325,
+      "throttle_ms": 0,
+      "ms": 2325,
+      "text": "Your order has been placed and is currently placed, arriving in about 22 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10324,
+        "output_tokens": 28
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:16:14.045Z"
+}

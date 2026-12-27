@@ -1,0 +1,142 @@
+{
+  "id": 16,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 127,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "4a8b2c9b-b0f8-4c64-bad7-0cb209caa6fa",
+      "restaurant_id": "R070",
+      "total_rupees": 405,
+      "lines": [
+        {
+          "dish_id": "D1745",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 6669,
+      "throttle_ms": 1262,
+      "ms": 5407,
+      "text": "Which of these Jain and gluten-free options would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11545,
+        "output_tokens": 81
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which of these Jain and gluten-free options would you like?",
+        "options": [
+          "Quinoa Salad (Regular) · Biryani Hub 70 · Rs 405 · rated 4.7 · 39 min",
+          "Idli Sambar (Large) · Dosa Darbar 58 · Rs 272 · rated 4.7 · 44 min",
+          "Millet Khichdi · Spice House 94 · Rs 322 · rated 4 · 31 min",
+          "Sprouts Chaat (Special) · Royal Kitchen 46 · Rs 270 · rated 3.7 · 18 min"
+        ]
+      }
+    },
+    {
+      "user": "Quinoa Salad (Regular) · Biryani Hub 70 · Rs 405 · rated 4.7 · 39 min",
+      "status": 200,
+      "wall_ms": 35805,
+      "throttle_ms": 32207,
+      "ms": 3598,
+      "text": "1 portion of Quinoa Salad (Regular) from Biryani Hub 70, total Rs 405, ETA 39 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16202,
+        "output_tokens": 72
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 405,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1745"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 75,
+      "throttle_ms": 0,
+      "ms": 75,
+      "text": "Order placed with Biryani Hub 70: Rs 405, arriving in about 39 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "4a8b2c9b-b0f8-4c64-bad7-0cb209caa6fa",
+        "total_rupees": 405
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 7718,
+      "throttle_ms": 2458,
+      "ms": 5260,
+      "text": "Your order is placed and is waiting for the restaurant to accept it. It should arrive in about 39 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10316,
+        "output_tokens": 34
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:22:01.696Z"
+}

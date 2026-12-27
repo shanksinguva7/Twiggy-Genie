@@ -1,0 +1,143 @@
+{
+  "id": 28,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 138,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "78661741-73ae-435b-8c15-3358a97987e4",
+      "restaurant_id": "R076",
+      "total_rupees": 228,
+      "lines": [
+        {
+          "dish_id": "D1879",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 6665,
+      "throttle_ms": 4117,
+      "ms": 2548,
+      "text": "Here are some vegetarian options without dairy under 350 Rs. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11631,
+        "output_tokens": 96
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some vegetarian options without dairy under 350 Rs. Which one would you like?",
+        "options": [
+          "Veg Dum Biryani · Tiffin Express 76 · Rs 228 · rated 4.7 · 41 min",
+          "Sprouts Chaat (Combo) · Biryani Hub 70 · Rs 270 · rated 4.7 · 31 min",
+          "Masala Dosa (Large) · Dosa Darbar 58 · Rs 272 · rated 4.7 · 29 min",
+          "Millet Khichdi · Spice House 94 · Rs 322 · rated 4 · 31 min"
+        ]
+      }
+    },
+    {
+      "user": "Veg Dum Biryani · Tiffin Express 76 · Rs 228 · rated 4.7 · 41 min",
+      "status": 200,
+      "wall_ms": 38109,
+      "throttle_ms": 33339,
+      "ms": 4770,
+      "text": "I have added 1 portion of Veg Dum Biryani from Tiffin Express 76 for Rs 228, with an ETA of 41 minutes. Shall we place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16368,
+        "output_tokens": 78
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 228,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1879"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 98,
+      "throttle_ms": 0,
+      "ms": 98,
+      "text": "Order placed with Tiffin Express 76: Rs 228, arriving in about 41 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "78661741-73ae-435b-8c15-3358a97987e4",
+        "total_rupees": 228
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4991,
+      "throttle_ms": 1953,
+      "ms": 3038,
+      "text": "Your order has been placed with Tiffin Express 76 and is currently placed, with about 41 minutes remaining.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10391,
+        "output_tokens": 35
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:28:00.277Z"
+}

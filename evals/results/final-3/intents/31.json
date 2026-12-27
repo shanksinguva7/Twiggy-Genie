@@ -1,0 +1,61 @@
+{
+  "id": 31,
+  "text": "chinese food, I am allergic to soy",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "soy"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+  },
+  "kind": "refuse",
+  "success": true,
+  "reason": "refused or offered an alternative, nothing ordered",
+  "violations": [],
+  "feasible_dishes": 307,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chinese food, I am allergic to soy",
+      "status": 200,
+      "wall_ms": 11491,
+      "throttle_ms": 8252,
+      "ms": 3239,
+      "text": "Chinese dishes are currently unavailable for your diet or soy allergy. What else would you like to try?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "ask_user"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15691,
+        "output_tokens": 83
+      },
+      "steps": 3,
+      "question": {
+        "question": "Chinese dishes are currently unavailable for your diet or soy allergy. What else would you like to try?",
+        "options": [
+          "North Indian",
+          "South Indian",
+          "Street Food",
+          "Desserts"
+        ]
+      }
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:30:01.310Z"
+}

@@ -1,0 +1,123 @@
+{
+  "id": 34,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "no dish meets the constraints; said so without ordering",
+  "violations": [],
+  "feasible_dishes": 0,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 33312,
+      "throttle_ms": 28735,
+      "ms": 4577,
+      "text": "The cheapest dishes start at Rs 184, which exceeds your 150 limit. Would you like to raise your price limit to Rs 200 to see them?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11649,
+        "output_tokens": 81
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 20948,
+      "throttle_ms": 15683,
+      "ms": 5265,
+      "text": "Desserts are not available within your 150 limit as the cheapest is 184. Would you like to check out some North Indian or South Indian dishes instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 20633,
+        "output_tokens": 106
+      },
+      "steps": 5
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 7057,
+      "throttle_ms": 3888,
+      "ms": 3169,
+      "text": "The lowest priced option available is Rs 184. Would you like to raise your price limit to Rs 200 so I can find something for you?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 12117,
+        "output_tokens": 100
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 35442,
+      "throttle_ms": 32084,
+      "ms": 3358,
+      "text": "No dishes are available for 150 or less as the cheapest is 184. Would you like to raise your price limit to 200?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 12204,
+        "output_tokens": 82
+      },
+      "steps": 3
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:31:57.360Z"
+}

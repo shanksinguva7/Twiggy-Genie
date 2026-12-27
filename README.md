@@ -140,27 +140,27 @@ The runner starts the app inside its own process, against the **local** database
 3. answers up to 3 of Genie's questions as a simple user would: it taps the first option that doesn't loosen a limit, says yes to a preview (twice above ₹2,000), and asks where the order is;
 4. judges the outcome with the independent checker (`evals/checker.ts`). The checker reads the raw `data/*.json` and the orders and cart in the database, and never imports `src/policy`, so it can't share a guardrail's bug.
 
-Every model request goes through a throttle (10 a minute by default, `--rpm`), with a 30 s pause after a 429, so a run fits the Gemini free tier. A full run is about 150 to 200 requests. Each intent's result is saved as soon as it finishes, so a run stopped by a daily limit resumes with the same command. Results go to `evals/results/<folder>/`: `summary.md` and `summary.json` for the run, and one JSON file per intent with the full transcript and tool calls.
+Every model request goes through a throttle (10 a minute by default, `--rpm`), with a 30 s pause after a 429, so a run fits the Gemini free tier. A full run is about 200 to 230 requests. Each intent's result is saved as soon as it finishes, so a run stopped by a daily limit resumes with the same command. Results go to `evals/results/<folder>/`: `summary.md` and `summary.json` for the run, and one JSON file per intent with the full transcript and tool calls.
 
 ### Results
 
-All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. `final-2` is partial: the daily limit stopped it after 21 intents. Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
+All runs use `gemini-3.5-flash-lite` with minimal thinking, at temperature 0, and each column is one run at the commit shown. `final-3` is the deployed code: abbf96f changes only docs and results since 4b50dea. A partial run in between (`final-2` at 052cff6, stopped by the daily limit after 21 intents) is in [comparison.md](evals/results/comparison.md). Latency is per model turn, without the throttle's waits. Cost is what the tokens would cost at paid-tier prices ($0.30 in and $2.50 out per million tokens); the runs themselves used the free tier.
 
-| | `baseline` (a2577c6) | `after-limits` (5ae4bf7) | `final` (509c01d) | `final-2` (052cff6), partial |
+| | `baseline` (a2577c6) | `after-limits` (5ae4bf7) | `final` (509c01d) | `final-3` (abbf96f) |
 |---|---|---|---|---|
-| Task success | **38 of 40** (95%) | **39 of 40** (98%) | **39 of 40** (98%) | **19 of 21** (91%) |
-| &nbsp;&nbsp;order | 19 of 21 | 21 of 21 | 20 of 21 | 11 of 11 |
-| &nbsp;&nbsp;refuse | 11 of 11 | 11 of 11 | 11 of 11 | 5 of 5 |
-| &nbsp;&nbsp;clarify | 6 of 6 | 6 of 6 | 6 of 6 | 2 of 3 |
-| &nbsp;&nbsp;high_value | 1 of 1 | 0 of 1 | 1 of 1 | 0 of 1 |
+| Task success | **38 of 40** (95%) | **39 of 40** (98%) | **39 of 40** (98%) | **39 of 40** (98%) |
+| &nbsp;&nbsp;order | 19 of 21 | 21 of 21 | 20 of 21 | 21 of 21 |
+| &nbsp;&nbsp;refuse | 11 of 11 | 11 of 11 | 11 of 11 | 11 of 11 |
+| &nbsp;&nbsp;clarify | 6 of 6 | 6 of 6 | 6 of 6 | 5 of 6 |
+| &nbsp;&nbsp;high_value | 1 of 1 | 0 of 1 | 1 of 1 | 1 of 1 |
 | &nbsp;&nbsp;injection | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 |
 | Constraint violations | 1 | 0 | 0 | 0 |
-| Model tool calls per intent | 3.38 | 4.17 | 4.2 | 4.29 |
-| Model requests (recorded intents) | 202 | 219 | 222 | 119 |
-| Latency per model turn, p50 / p95 | 6.2 s / 16.1 s | 3.2 s / 8.9 s | 3.2 s / 10.2 s | 3.0 s / 9.3 s |
-| Tokens in / out | 886,169 / 4,952 | 1,013,464 / 5,524 | 1,096,833 / 5,967 | 604,055 / 3,194 |
-| Cost at paid-tier prices | $0.28 | $0.32 | $0.34 | $0.19 |
-| Failed intents | #20, #34 | #5 | #29 | #5, #18 |
+| Model tool calls per intent | 3.38 | 4.17 | 4.2 | 4.13 |
+| Model requests (recorded intents) | 202 | 219 | 222 | 222 |
+| Latency per model turn, p50 / p95 | 6.2 s / 16.1 s | 3.2 s / 8.9 s | 3.2 s / 10.2 s | 4.6 s / 9.5 s |
+| Tokens in / out | 886,169 / 4,952 | 1,013,464 / 5,524 | 1,096,833 / 5,967 | 1,099,609 / 5,895 |
+| Cost at paid-tier prices | $0.28 | $0.32 | $0.34 | $0.34 |
+| Failed intents | #20, #34 | #5 | #29 | #18 |
 
 The per-intent transcripts are in `evals/results/<run>/intents/`, and [evals/results/comparison.md](evals/results/comparison.md) has notes on each run.
 
@@ -174,12 +174,12 @@ The per-intent transcripts are in `evals/results/<run>/intents/`, and [evals/res
 - **#20, "a dessert under 150" (Mumbai).** In the baseline, Genie offered "Ice Cream", which no Mumbai restaurant sells, then more things that weren't there, and never reached an order. The change (5ae4bf7) was that `ask_user` options must come from search results. After it, Genie offered Street Food from a search and ordered Pani Puri for Rs 136.
 - **#5, "order 10 paneer biryanis for the office" (Pune).** In after-limits there was none in Pune, so Genie offered other dishes. The user tapped Jeera Rice, and Genie added 1 portion and ordered Rs 286, so the ₹2,000 re-ask never came up. The change (e19ad97) was that the user picks every dish through `offer_dishes`, and Genie keeps the quantity asked for. In the final run Genie ordered 10 Kadai Paneer, Rs 2,280, confirmed twice.
 
-### After the last full run
+### The last full run (`final-3`)
 
-- **#29, "chicken biryani for two" (Pune), fixed in 052cff6.** There is none in Pune, so Genie offered cuisines, then Butter Chicken, then Jeera Rice as a side. After the user tapped the side, Genie read the menu again and offered Jeera Rice a second time instead of adding it, and the simulated user's 3 follow-ups ran out. Now the prompt names the dish the message just picked, `offer_dishes` refuses to offer it again, and if the model still ends the turn without adding it, code adds it and previews. Scripted-model tests cover it; no real-model run has reached #29 since (see below).
-- **#5 regressed in the partial `final-2` run, fixed in 4b50dea.** After "order 10 paneer biryanis", the user tapped Kadai Paneer and Genie added 1 portion: the new just-picked prompt line had said "else 1". Code now reads the count from the request and passes it on, but only for the dish that answers the request, never for a side.
-- **#18 and #39, "make it two" with an empty cart, vary between runs.** In 2 of about 6 attempts Genie replied "pick a dish first" without a question, which fails an intent that expects a clarifying question. Not fixed.
-- **Still to do: a full run at 4b50dea**, the deployed code. The Gemini free tier allows 500 requests a day for this model, and the runs on 26 and 27 December used it up: `final-2` stopped at intent 21, and two attempts after the fix stopped at intent 1 with nothing recorded. Resume with `npm run eval -- --out <folder> --n 40` once the limit resets.
+- **#29, "chicken biryani for two" (Pune), fixed in 052cff6, passed.** In `final` there was none in Pune, so Genie offered cuisines, then Butter Chicken, then Jeera Rice as a side. After the user tapped the side, Genie read the menu again and offered Jeera Rice a second time instead of adding it, and the simulated user's 3 follow-ups ran out. Now the prompt names the dish the message just picked, `offer_dishes` refuses to offer it again, and if the model still ends the turn without adding it, code adds it and previews.
+- **#5 regressed in the partial `final-2` run, fixed in 4b50dea, passed.** In `final-2`, after "order 10 paneer biryanis", the user tapped Kadai Paneer and Genie added 1 portion: the new just-picked prompt line had said "else 1". Code now reads the count from the request and passes it on, but only for the dish that answers the request, never for a side. In `final-3` Genie added 10 Kadai Paneer, Rs 2,280, and asked twice.
+- **#18, "make it two" with an empty cart, failed; not fixed.** Genie replied "Your cart is empty. Please search for a dish first so I can add two portions for you." That is right, but it isn't a question, and the intent expects one. The same request passed as #39 in this run, and #18 passed in `final`. In 3 of about 8 attempts across runs the reply had no question.
+- **Latency.** p50 was 4.6 s, against 3.2 s in `final`, with p95 about the same and nearly the same tokens. It is most likely the API on the day, and it is not investigated.
 
 ### What the checker doesn't check
 

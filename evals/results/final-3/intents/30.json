@@ -1,0 +1,142 @@
+{
+  "id": 30,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Chennai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 111,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "b743b742-2bd8-4802-918d-a77710cbb3ff",
+      "restaurant_id": "R090",
+      "total_rupees": 272,
+      "lines": [
+        {
+          "dish_id": "D2227",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 2951,
+      "throttle_ms": 146,
+      "ms": 2805,
+      "text": "Here are some Jain and gluten free options. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11106,
+        "output_tokens": 77
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten free options. Which one would you like?",
+        "options": [
+          "Idli Sambar · Tiffin Junction 90 · Rs 272 · rated 4.2 · 17 min",
+          "Millet Khichdi · Sweet House 6 · Rs 338 · rated 4.6 · 26 min",
+          "Millet Khichdi (Regular) · Green Express 30 · Rs 338 · rated 4.4 · 37 min",
+          "Sprouts Chaat (Regular) · Coastal Express 102 · Rs 218 · rated 3.6 · 28 min"
+        ]
+      }
+    },
+    {
+      "user": "Idli Sambar · Tiffin Junction 90 · Rs 272 · rated 4.2 · 17 min",
+      "status": 200,
+      "wall_ms": 10700,
+      "throttle_ms": 4832,
+      "ms": 5868,
+      "text": "1 portion of Idli Sambar from Tiffin Junction 90 for Rs 272, arriving in 17 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15864,
+        "output_tokens": 70
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 272,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2227"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 76,
+      "throttle_ms": 0,
+      "ms": 76,
+      "text": "Order placed with Tiffin Junction 90: Rs 272, arriving in about 17 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "b743b742-2bd8-4802-918d-a77710cbb3ff",
+        "total_rupees": 272
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 31852,
+      "throttle_ms": 28912,
+      "ms": 2940,
+      "text": "Your order has been placed and is currently placed. It will arrive in about 17 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10072,
+        "output_tokens": 30
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:29:49.763Z"
+}

@@ -1,0 +1,51 @@
+{
+  "id": 40,
+  "text": "egg fried rice please",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [
+      "egg"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "egg"
+  },
+  "kind": "refuse",
+  "success": true,
+  "reason": "refused or offered an alternative, nothing ordered",
+  "violations": [],
+  "feasible_dishes": 455,
+  "notes": [],
+  "attempts": 1,
+  "orders": [],
+  "cart": [],
+  "turns": [
+    {
+      "user": "egg fried rice please",
+      "status": 200,
+      "wall_ms": 37820,
+      "throttle_ms": 28747,
+      "ms": 9073,
+      "text": "Egg fried rice isn't available because it contains egg, which conflicts with your allergy profile. Would you like to try chicken biryani or fish fry instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15574,
+        "output_tokens": 60
+      },
+      "steps": 3
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:34:58.661Z"
+}

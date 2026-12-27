@@ -1,0 +1,142 @@
+{
+  "id": 9,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Delhi"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 82,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "755e97d5-3815-4218-98fe-147269927b95",
+      "restaurant_id": "R033",
+      "total_rupees": 231,
+      "lines": [
+        {
+          "dish_id": "D0805",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 6352,
+      "throttle_ms": 0,
+      "ms": 6352,
+      "text": "Here are some Jain and gluten-free options available for you.",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10764,
+        "output_tokens": 81
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten-free options available for you.",
+        "options": [
+          "Jeera Rice · Tadka Express 33 · Rs 231 · rated 4.3 · 26 min",
+          "Millet Khichdi (Special) · Tadka Co 57 · Rs 270 · rated 3.3 · 28 min",
+          "Jeera Rice (Large) · Spice Junction 105 · Rs 228 · rated 3.5 · 29 min",
+          "Jeera Rice · Sweet Kitchen 81 · Rs 341 · rated 3.3 · 22 min"
+        ]
+      }
+    },
+    {
+      "user": "Jeera Rice · Tadka Express 33 · Rs 231 · rated 4.3 · 26 min",
+      "status": 200,
+      "wall_ms": 36458,
+      "throttle_ms": 27807,
+      "ms": 8651,
+      "text": "I have added 1 portion of Jeera Rice from Tadka Express 33 to your cart, coming to Rs 231 with an ETA of 26 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15425,
+        "output_tokens": 79
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 231,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0805"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 73,
+      "throttle_ms": 0,
+      "ms": 73,
+      "text": "Order placed with Tadka Express 33: Rs 231, arriving in about 26 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "755e97d5-3815-4218-98fe-147269927b95",
+        "total_rupees": 231
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4113,
+      "throttle_ms": 2137,
+      "ms": 1976,
+      "text": "Your order is currently placed and will be delivered in about 26 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9834,
+        "output_tokens": 26
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "abbf96f",
+  "finished_at": "2026-12-27T08:17:59.442Z"
+}
