@@ -309,7 +309,7 @@ Gemini (`gemini-3.5-flash-lite`) is the model Genie runs on, not a development t
 - Turned my ideas for each stage into a structured prompt for Claude Code, with the steps, the constraints and the checks to run.
 
 **What Claude Code did:**
-- Wrote nearly all the code from those prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. 73 of the 74 commits carry its co-author line, and the one that doesn't only adds a gitignore entry.
+- Wrote nearly all the code from those prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. Every commit but one carries its co-author line; that one only adds a gitignore entry.
 - Wrote the tests and the eval harness, including the independent checker, and ran both against the local database.
 - Audited the dataset (`docs/data-audit.md`) and drafted the README, ARCHITECTURE.md and the grader hints.
 - Diagnosed the eval failures and proposed the fixes in the tables above.
