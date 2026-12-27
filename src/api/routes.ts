@@ -138,6 +138,12 @@ export function apiRouter({ db, clock = systemClock, evalTokenLimit = { limit: 6
     res.status(200).json({ token: await auth.issueToken(user.id) });
   });
 
+  // Revokes the caller's token. Other tokens of the same user keep working.
+  router.post("/auth/logout", async (req, res) => {
+    await deps().auth.revoke(req);
+    res.status(204).end();
+  });
+
   // The delivery areas per city, for the sign-up form and the profile editor. Public.
   router.get("/areas", (_req, res) => {
     res.json({ areas: Object.fromEntries(Object.entries(CITY_AREAS).map(([city, areas]) => [city, Object.keys(areas)])) });

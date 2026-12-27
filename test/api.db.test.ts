@@ -369,6 +369,34 @@ describe("register and login", () => {
     expect(bad.status).toBe(400);
   });
 
+  dbIt("logout revokes only that token: it gets 401 on the API and on /mcp, and the user's other token keeps working", async () => {
+    const email = uniqueEmail();
+    const reg = await srv.fetch("/api/auth/register", json("POST", { email, password: "logout-pass-1", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));
+    const first = ((await reg.json()) as { token: string }).token;
+    await trackOwner(first);
+    const login = await srv.fetch("/api/auth/login", json("POST", { email, password: "logout-pass-1" }));
+    const second = ((await login.json()) as { token: string }).token;
+
+    const out = await srv.fetch("/api/auth/logout", { method: "POST", headers: { authorization: `Bearer ${first}` } });
+    expect(out.status).toBe(204);
+    const after = await me(first);
+    expect(after.status).toBe(401);
+    const mcp = await srv.fetch("/mcp", { method: "POST", headers: { authorization: `Bearer ${first}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+    expect(mcp.status).toBe(401);
+    // Logging out again, or without a token, is a 401 too.
+    expect((await srv.fetch("/api/auth/logout", { method: "POST", headers: { authorization: `Bearer ${first}` } })).status).toBe(401);
+    expect((await srv.fetch("/api/auth/logout", { method: "POST" })).status).toBe(401);
+    // The other session is untouched.
+    expect((await me(second)).status).toBe(200);
+  });
+
+  dbIt("an eval token can log out too, and POST /api/eval/token is unchanged", async () => {
+    const token = await evalToken({ diet: "veg", city: "Pune" });
+    expect((await srv.fetch("/api/auth/logout", { method: "POST", headers: { authorization: `Bearer ${token}` } })).status).toBe(204);
+    expect((await me(token)).status).toBe(401);
+    expect((await me(await evalToken({ diet: "veg", city: "Pune" }))).status).toBe(200);
+  });
+
   dbIt("login returns a working token; failures don't reveal whether the email exists", async () => {
     const email = uniqueEmail();
     const reg = await srv.fetch("/api/auth/register", json("POST", { email, password: "s3cret-pass", diet: "veg", city: "Pune", address: PUNE_ADDRESS }));

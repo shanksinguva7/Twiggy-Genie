@@ -49,7 +49,13 @@ export function App() {
           <button className="link" onClick={() => setEditingProfile((v) => !v)}>
             {editingProfile ? "Close profile" : "Profile"}
           </button>
-          <button className="link" onClick={signOut}>
+          <button
+            className="link"
+            onClick={() => {
+              // Revoke first, with the token still set; sign out here whatever the answer.
+              api("/auth/logout", { method: "POST" }).catch(() => undefined).finally(signOut);
+            }}
+          >
             Log out
           </button>
         </div>

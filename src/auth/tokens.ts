@@ -78,6 +78,18 @@ export function createAuth({ db, clock = systemClock }: { db: Db; clock?: Clock 
       if (!user) throw unauthorized("Token is invalid, expired or revoked", true);
       return user;
     },
+
+    // Logout: revokes the request's own token (only that one), so it gets a 401 from now on.
+    // A token that is already invalid, expired or revoked is a 401, like any other call.
+    async revoke(req: Pick<Request, "get">): Promise<void> {
+      const token = bearerToken(req);
+      const revoked = await db
+        .update(apiTokens)
+        .set({ revokedAt: clock() })
+        .where(and(eq(apiTokens.tokenHash, hashToken(token)), gt(apiTokens.expiresAt, clock()), isNull(apiTokens.revokedAt)))
+        .returning({ id: apiTokens.id });
+      if (revoked.length === 0) throw unauthorized("Token is invalid, expired or revoked", true);
+    },
   };
 }
 
