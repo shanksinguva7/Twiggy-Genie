@@ -10,8 +10,8 @@ Twiggy is a food delivery app in 6 Indian cities. This repo is its commerce API,
 ## Test login
 
 Log in at https://twiggy-genie-sasank.azurewebsites.net with:
-- Email: `<TEST_EMAIL>`
-- Password: `<TEST_PASSWORD>`
+- Email: `twiggythegoat@example.com`
+- Password: `Twiggy@123`
 
 Or sign up with any email. For the MCP server, get a token from `POST /api/eval/token` (see [Get a test token](#get-a-test-token)).
 
@@ -287,10 +287,19 @@ The main ones, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md). A fe
 
 ## AI usage log
 
-**Tools.** Claude Code (Anthropic's coding agent) was the only AI tool used to build this. Gemini (`gemini-3.5-flash-lite`) is the model Genie runs on, not a development tool.
+**Tools.** Two AI tools built this:
+- **Claude (claude.ai chat)** turned my ideas into prompts.
+- **Claude Code** (Anthropic's coding agent) carried out those prompts in the repo.
+
+Gemini (`gemini-3.5-flash-lite`) is the model Genie runs on, not a development tool.
+
+**How the prompts were made.** For each stage, I set out my ideas coherently in Claude chat: what to build, the constraints, and the decisions I had made. Claude chat turned them into a clear, structured prompt, which I then gave to Claude Code. This kept each Claude Code session focused and efficient.
+
+**What Claude chat did:**
+- Turned my ideas for each stage into a structured prompt for Claude Code, with the steps, the constraints and the checks to run.
 
 **What Claude Code did:**
-- Wrote nearly all the code from my stage prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. 62 of the 63 commits carry its co-author line, and the one that doesn't only adds a gitignore entry.
+- Wrote nearly all the code from those prompts: the commerce API, the MCP server, Genie, the web UI, the migrations and the seed. 67 of the 68 commits carry its co-author line, and the one that doesn't only adds a gitignore entry.
 - Wrote the tests and the eval harness, including the independent checker, and ran both against the local database.
 - Audited the dataset (`docs/data-audit.md`) and drafted the README, ARCHITECTURE.md and the grader hints.
 - Diagnosed the eval failures and proposed the fixes in the tables above.
@@ -299,7 +308,7 @@ The main ones, with the reasons, are in [ARCHITECTURE.md](ARCHITECTURE.md). A fe
 
 **What I did:**
 - Wrote `docs/PLAN.md`: the scope, the stages, the cut list and the M, G and bonus priorities.
-- Wrote the prompt for each stage, with its constraints: never test against Neon, never print keys, scan before pushing, revert if a change isn't stable.
+- Worked out the ideas for each stage and set them out in Claude chat, with their constraints: never test against Neon, never print keys, scan before pushing, revert if a change isn't stable. I gave the structured prompt that came back to Claude Code.
 - Reviewed the output and made the decisions where the plan and a prompt disagreed. Examples: accept an unknown city, a ₹500 default budget, deferring and then adding the address, Azure instead of Railway, and the repo layout.
 - Created the Azure App Service, the Neon database and the Gemini key, and did the first deploy.
 - Connected Claude Code to the live `/mcp` as a real MCP client.
