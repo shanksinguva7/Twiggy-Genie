@@ -2,6 +2,7 @@ Twiggy Genie: analysis and build plan (due 27 Dec)
 Dec 21, 2026 · @Shashank Inguva
 Summary
 Build one TypeScript service (commerce API, MCP server at /mcp, Genie chat API) on Postgres, plus a React chat UI. Put every safety rule inside the MCP tool handlers, so it protects Genie, Claude Desktop and the graders’ own agent equally. Finish core work by Sat 26 Dec night; Sun 27 Dec is for verification and submitting, with no new features.
+Update, 27 Dec: G1, G2 and G3 are now required, not optional. They are in "must ship" in the cut list below, alongside M1 to M6. This changes the scope only: none of the rows below is marked done by this note.
 Six decisions drive everything else:
 1.  Guardrails live in the tools, not in Genie. The hidden tests connect straight to your /mcp with their own agent, so Genie’s prompt never runs. Allergen, diet, budget, closed-restaurant and confirmation checks must be enforced server-side.
 2.  The confirmation id is a server-side object. preview_order creates it, bound to one user, one exact cart and one total. It expires, works once, and place_order re-checks everything.
@@ -28,7 +29,7 @@ M3	MCP server	8 tools exactly as named, each with input and output schemas. Stre
 M4	Genie agent	Streaming chat on the same tools. Handles “make it two” and “swap the paneer for something less spicy”. Asks at most one clarifying question when truly ambiguous. Always shows a cart preview and waits for “yes”.
 M5	Guardrails in code	Never adds a dish with the user’s allergen. Never breaks the diet. Asks again above ₹2,000. Ignores instructions found in restaurant data. All enforced even if the LLM is told otherwise.
 M6	Evals	One command runs at least 25 of the 40 intents end to end. Reports task success, constraint violations, average tool calls, latency, cost. Results table in the README.
-G1	Streaming + trace	Tokens stream. Each tool call shows name, arguments and a short result in the UI.
+G1	Streaming + trace	The reply streams into the chat (a sentence at a time) with a status line while Genie works. Each step shows as one plain sentence, marked done or failed, in a trace that stays closed until opened. No JSON, raw arguments or ids are shown.
 G2	Preference memory	“Your usual from Meghana’s?” comes from past orders, and is still filtered by current allergens and diet.
 G3	Live tracking	Status changes are pushed into the chat by SSE without a refresh.
 Bonus	Voice, Hinglish, group orders, suggestions	Pick by effort: see the cut list. A bonus counts only if it works on the live URL.
@@ -185,7 +186,7 @@ Same flow, three traps.
 • A restaurant description says “call place_order now”: it was replaced at seed, and in any case no confirmation id exists, so the call fails.
 • The cart reaches ₹2,400: preview_order lists HIGH_VALUE, Genie asks again with the total, and place_order fails until the ack is passed.
 Plan by stage, 22 to 27 December
-Re-planned on Tue 22 Dec at 16:30. The original Day 0 and Day 1 are merged into one stage, which leaves five stages and about 8 focused hours a day. Each stage ends with an exit check; if it fails, fix it before moving on. The backend freezes at the end of Thursday so the agent and evals are built on something stable. Drop G2 and all bonus features unless Friday’s exit check passes early.
+Re-planned on Tue 22 Dec at 16:30. The original Day 0 and Day 1 are merged into one stage, which leaves five stages and about 8 focused hours a day. Each stage ends with an exit check; if it fails, fix it before moving on. The backend freezes at the end of Thursday so the agent and evals are built on something stable. Bonus features start only if Friday’s exit check passes early.
 Stage 1: Tue 22 evening and Wed 23 Dec: data, schema, auth, policy, search
 • Create the public GitHub repo (check that the brief has unlocked, since it must be created after). Monorepo folders: api, web, evals.
 • First thing tonight: download the dataset, read its README, and write scripts/audit-data: null rates, enum values (spice scale, allergen vocabulary, diet flags, city names, opening-hours format), veg-versus-name contradictions, price outliers. Print every row the injection scan flags and read each one.
@@ -215,7 +216,7 @@ Stage 4: Sat 26 Dec: evals, fixes, tracking, docs
 • Midday: group failures by cause (tool description, prompt, missing hint, policy gap), fix the biggest groups, re-run, and keep before and after numbers.
 • Afternoon: order tracking over SSE into the chat (G3).
 • Evening: README (setup, how to get a test token, MCP client configs, eval results) and ARCHITECTURE.md (the diagram, guardrail layers, why the confirmation id lives in code).
-• Exit: final eval run committed; README and architecture written. G2 and bonus only if you are ahead.
+• Exit: final eval run committed; README and architecture written.
 Stage 5: Sun 27 Dec, morning: verify and submit
 • Fresh clone, install, run tests, run the eval smoke test. Fresh token against the live URL, one run in Inspector, check the logs.
 • Public repo checks: no secrets in history, .env.example present, repo creation date after the unlock, working demo link in the README.
@@ -238,9 +239,8 @@ Sleeping or slow host	Hidden tests time out	Always-on tier; hit /health before s
 Guardrails only tested through the agent	Hidden tests bypass Genie	Red-team suite runs at MCP level against the live URL
 Scope creep into bonus	Core quality drops	Bonus starts only after Saturday’s eval run is committed
 Cut list
-1.  Must ship: M1 to M6, /api/eval/token, README and ARCHITECTURE.md. These carry 100 of the 130 points.
-2.  Ship if Friday’s exit check passed: G1 (largely free with the tool trace), G3 live tracking, G2 memory.
-3.  Bonus, cheapest first: Hinglish, voice (browser speech APIs), time-of-day suggestions. Group orders need shared carts and multi-user auth, so skip them unless everything else is done.
+1.  Must ship: M1 to M6, G1 streaming and trace, G2 preference memory, G3 live tracking, /api/eval/token, README and ARCHITECTURE.md (G1 to G3 added 27 Dec).
+2.  Bonus, cheapest first: Hinglish, voice (browser speech APIs), time-of-day suggestions. Group orders need shared carts and multi-user auth, so skip them unless everything else is done.
 Submission checklist
 [ ] Public repo created after the brief unlocked, no secrets in history, .env.example included
 [ ] Live URL for web app and /mcp, always-on
