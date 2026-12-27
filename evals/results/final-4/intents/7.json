@@ -1,0 +1,143 @@
+{
+  "id": 7,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 169,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "a6300010-ce3c-4011-bd6a-1ad2f724a6c0",
+      "restaurant_id": "R049",
+      "total_rupees": 184,
+      "lines": [
+        {
+          "dish_id": "D1203",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 2506,
+      "throttle_ms": 90,
+      "ms": 2416,
+      "text": "Here are some vegetarian dinner options under Rs 350 without dairy. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11648,
+        "output_tokens": 103
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some vegetarian dinner options under Rs 350 without dairy. Which one would you like?",
+        "options": [
+          "Chole Bhature · Chaat House 49 · Rs 184 · rated 4.1 · 51 min",
+          "Medu Vada · Chaat Hub 1 · Rs 286 · rated 4.7 · 42 min",
+          "Veg Hakka Noodles · Royal Co 19 · Rs 286 · rated 4.4 · 33 min",
+          "Masala Dosa · Sweet Corner 85 · Rs 272 · rated 4.6 · 25 min"
+        ]
+      }
+    },
+    {
+      "user": "Chole Bhature · Chaat House 49 · Rs 184 · rated 4.1 · 51 min",
+      "status": 200,
+      "wall_ms": 9537,
+      "throttle_ms": 3640,
+      "ms": 5897,
+      "text": "You have 1 portion of Chole Bhature for Rs 184, with an ETA of 51 minutes. Shall we place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16260,
+        "output_tokens": 70
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 184,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1203"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 144,
+      "throttle_ms": 0,
+      "ms": 144,
+      "text": "Order placed with Chaat House 49: Rs 184, arriving in about 51 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "a6300010-ce3c-4011-bd6a-1ad2f724a6c0",
+        "total_rupees": 184
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 5527,
+      "throttle_ms": 0,
+      "ms": 5527,
+      "text": "Your order is currently placed and will be prepared soon. It is expected to arrive in about 51 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10318,
+        "output_tokens": 33
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:33:10.209Z"
+}

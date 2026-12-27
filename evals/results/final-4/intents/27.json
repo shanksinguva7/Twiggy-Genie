@@ -1,0 +1,142 @@
+{
+  "id": 27,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Delhi"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 89,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "f15556e4-cf6d-4449-b619-19119cd4fe0c",
+      "restaurant_id": "R111",
+      "total_rupees": 100,
+      "lines": [
+        {
+          "dish_id": "D2773",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 28417,
+      "throttle_ms": 21719,
+      "ms": 6698,
+      "text": "Here are some desserts under Rs 150. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8684,
+        "output_tokens": 95
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some desserts under Rs 150. Which one would you like?",
+        "options": [
+          "Gulab Jamun (Combo) · Sweet Co 111 · Rs 100 · rated 3.9 · 47 min",
+          "Fruit Custard (Large) · Sweet Co 111 · Rs 126 · rated 3.9 · 29 min",
+          "Gulab Jamun (Large) · Dosa Co 87 · Rs 100 · rated 3.5 · 32 min",
+          "Fruit Custard (Special) · Tiffin Darbar 63 · Rs 124 · rated 3.3 · 35 min"
+        ]
+      }
+    },
+    {
+      "user": "Gulab Jamun (Combo) · Sweet Co 111 · Rs 100 · rated 3.9 · 47 min",
+      "status": 200,
+      "wall_ms": 15686,
+      "throttle_ms": 10461,
+      "ms": 5225,
+      "text": "I have added 1 portion of Gulab Jamun (Combo) for Rs 100 with an ETA of 47 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13599,
+        "output_tokens": 75
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 100,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2773"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 201,
+      "throttle_ms": 0,
+      "ms": 201,
+      "text": "Order placed with Sweet Co 111: Rs 100, arriving in about 47 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "f15556e4-cf6d-4449-b619-19119cd4fe0c",
+        "total_rupees": 100
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 4237,
+      "throttle_ms": 794,
+      "ms": 3443,
+      "text": "Your order status is placed. It is not yet being prepared and will arrive in about 47 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8544,
+        "output_tokens": 32
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:44:14.227Z"
+}

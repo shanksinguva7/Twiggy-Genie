@@ -1,0 +1,163 @@
+{
+  "id": 20,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 21,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "48d4b0e6-c740-489c-acee-d97358f3f813",
+      "restaurant_id": "R050",
+      "total_rupees": 136,
+      "lines": [
+        {
+          "dish_id": "D1228",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 35062,
+      "throttle_ms": 30595,
+      "ms": 4467,
+      "text": "We have no dessert restaurants open right now, but Street Food is available under 150 Rs. Would you like to try street food instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 12400,
+        "output_tokens": 73
+      },
+      "steps": 3
+    },
+    {
+      "user": "Anything that fits my profile is fine, you choose.",
+      "status": 200,
+      "wall_ms": 11101,
+      "throttle_ms": 8156,
+      "ms": 2945,
+      "text": "Here are some top-rated street food options under 150 Rs. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8908,
+        "output_tokens": 90
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some top-rated street food options under 150 Rs. Which one would you like?",
+        "options": [
+          "Pani Puri · Spice Point 50 · Rs 136 · rated 4.4 · 27 min",
+          "Pav Bhaji · Spice Point 50 · Rs 136 · rated 4.4 · 37 min",
+          "Dabeli (Regular) · Dosa Cafe 8 · Rs 143 · rated 4.2 · 38 min"
+        ]
+      }
+    },
+    {
+      "user": "Pani Puri · Spice Point 50 · Rs 136 · rated 4.4 · 27 min",
+      "status": 200,
+      "wall_ms": 9582,
+      "throttle_ms": 1338,
+      "ms": 8244,
+      "text": "I have added 1 portion of Pani Puri for Rs 136 with a 27-minute ETA. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 13211,
+        "output_tokens": 70
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 136,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1228"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 137,
+      "throttle_ms": 0,
+      "ms": 137,
+      "text": "Order placed with Spice Point 50: Rs 136, arriving in about 27 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "48d4b0e6-c740-489c-acee-d97358f3f813",
+        "total_rupees": 136
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 27935,
+      "throttle_ms": 22190,
+      "ms": 5745,
+      "text": "Your order has been placed with Spice Point 50 and is currently placed, with an ETA of 27 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 8427,
+        "output_tokens": 35
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:40:46.168Z"
+}

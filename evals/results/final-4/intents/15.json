@@ -1,0 +1,140 @@
+{
+  "id": 15,
+  "text": "chicken biryani for two",
+  "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+  },
+  "expect": {
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 450,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "585717ca-e76b-4223-8cb3-cd723f4a527d",
+      "restaurant_id": "R093",
+      "total_rupees": 115,
+      "lines": [
+        {
+          "dish_id": "D2314",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "chicken biryani for two",
+      "status": 200,
+      "wall_ms": 10709,
+      "throttle_ms": 0,
+      "ms": 10709,
+      "text": "Chicken biryani isn't available right now. Would you like one of these chicken rolls instead?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 20979,
+        "output_tokens": 117
+      },
+      "steps": 4,
+      "question": {
+        "question": "Chicken biryani isn't available right now. Would you like one of these chicken rolls instead?",
+        "options": [
+          "Chicken Kathi Roll (Combo) · Biryani Express 93 · Rs 115 · rated 3.8 · 28 min",
+          "Chicken Kathi Roll · Chaat Corner 45 · Rs 170 · rated 4.4 · 19 min",
+          "Chicken Kathi Roll · Dragon Kitchen 69 · Rs 171 · rated 4 · 26 min",
+          "Chicken Kathi Roll (Special) · Dosa Cafe 21 · Rs 92 · rated 4.7 · 21 min"
+        ]
+      }
+    },
+    {
+      "user": "Chicken Kathi Roll (Combo) · Biryani Express 93 · Rs 115 · rated 3.8 · 28 min",
+      "status": 200,
+      "wall_ms": 34959,
+      "throttle_ms": 31327,
+      "ms": 3632,
+      "text": "1 portion of Chicken Kathi Roll (Combo) from Biryani Express 93 comes to Rs 115 with an ETA of 28 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16188,
+        "output_tokens": 75
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 115,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D2314"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 108,
+      "throttle_ms": 0,
+      "ms": 108,
+      "text": "Order placed with Biryani Express 93: Rs 115, arriving in about 28 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "585717ca-e76b-4223-8cb3-cd723f4a527d",
+        "total_rupees": 115
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 11667,
+      "throttle_ms": 8573,
+      "ms": 3094,
+      "text": "Your order has been accepted and is being prepared, with about 27 minutes left for delivery.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10309,
+        "output_tokens": 30
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:38:09.019Z"
+}

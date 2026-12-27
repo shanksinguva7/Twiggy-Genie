@@ -1,0 +1,142 @@
+{
+  "id": 23,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Pune"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 105,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "e9dc3348-9469-4c59-9c13-9e6bbfdb325e",
+      "restaurant_id": "R017",
+      "total_rupees": 286,
+      "lines": [
+        {
+          "dish_id": "D0404",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 6552,
+      "throttle_ms": 1543,
+      "ms": 5009,
+      "text": "Here are some Jain and gluten-free options available for you. Which one would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11574,
+        "output_tokens": 87
+      },
+      "steps": 2,
+      "question": {
+        "question": "Here are some Jain and gluten-free options available for you. Which one would you like?",
+        "options": [
+          "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+          "Idli Sambar (Regular) · Tiffin Cafe 71 · Rs 341 · rated 4.1 · 31 min",
+          "Jeera Rice · Spice Express 89 · Rs 272 · rated 4 · 16 min",
+          "Idli Sambar · Tadka Junction 29 · Rs 228 · rated 3.7 · 33 min"
+        ]
+      }
+    },
+    {
+      "user": "Jeera Rice · Masala Kitchen 17 · Rs 286 · rated 4.7 · 30 min",
+      "status": 200,
+      "wall_ms": 6399,
+      "throttle_ms": 2874,
+      "ms": 3525,
+      "text": "I have added 1 portion of Jeera Rice from Masala Kitchen 17 to your cart for Rs 286, with an ETA of 30 minutes. Should we place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16142,
+        "output_tokens": 80
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 286,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0404"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 125,
+      "throttle_ms": 0,
+      "ms": 125,
+      "text": "Order placed with Masala Kitchen 17: Rs 286, arriving in about 30 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "e9dc3348-9469-4c59-9c13-9e6bbfdb325e",
+        "total_rupees": 286
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 28395,
+      "throttle_ms": 26545,
+      "ms": 1850,
+      "text": "Your order is currently being prepared and is expected to arrive in about 26 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10323,
+        "output_tokens": 28
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:42:50.936Z"
+}

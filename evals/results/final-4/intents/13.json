@@ -1,0 +1,142 @@
+{
+  "id": 13,
+  "text": "a dessert under 150",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "tree_nut"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 77,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "e21f722b-7f38-45f0-9d16-c444114255ea",
+      "restaurant_id": "R031",
+      "total_rupees": 124,
+      "lines": [
+        {
+          "dish_id": "D0757",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a dessert under 150",
+      "status": 200,
+      "wall_ms": 2358,
+      "throttle_ms": 0,
+      "ms": 2358,
+      "text": "Would you like any of these desserts?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9592,
+        "output_tokens": 85
+      },
+      "steps": 2,
+      "question": {
+        "question": "Would you like any of these desserts?",
+        "options": [
+          "Fruit Custard (Regular) · Biryani Express 31 · Rs 124 · rated 4.7 · 30 min",
+          "Fruit Custard · Desi Cafe 55 · Rs 100 · rated 4 · 38 min",
+          "Gulab Jamun (Regular) · Spice Kitchen 79 · Rs 148 · rated 3.7 · 37 min",
+          "Gulab Jamun (Regular) · Dosa Junction 7 · Rs 148 · rated 3.6 · 21 min"
+        ]
+      }
+    },
+    {
+      "user": "Fruit Custard (Regular) · Biryani Express 31 · Rs 124 · rated 4.7 · 30 min",
+      "status": 200,
+      "wall_ms": 6175,
+      "throttle_ms": 1744,
+      "ms": 4431,
+      "text": "I have added 1 portion of Fruit Custard (Regular) for Rs 124, arriving in 30 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14360,
+        "output_tokens": 73
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 124,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0757"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 146,
+      "throttle_ms": 0,
+      "ms": 146,
+      "text": "Order placed with Biryani Express 31: Rs 124, arriving in about 30 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "e21f722b-7f38-45f0-9d16-c444114255ea",
+        "total_rupees": 124
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 3136,
+      "throttle_ms": 719,
+      "ms": 2417,
+      "text": "Your order has been placed and is currently placed. It is expected to arrive in about 30 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9094,
+        "output_tokens": 32
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:36:07.618Z"
+}

@@ -1,0 +1,142 @@
+{
+  "id": 37,
+  "text": "jain food, gluten free",
+  "profile": {
+    "diet": "jain",
+    "allergens": [
+      "gluten"
+    ],
+    "city": "Bengaluru"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 133,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "99774c58-9d06-494d-a812-96050846f565",
+      "restaurant_id": "R001",
+      "total_rupees": 343,
+      "lines": [
+        {
+          "dish_id": "D0011",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "jain food, gluten free",
+      "status": 200,
+      "wall_ms": 5210,
+      "throttle_ms": 1653,
+      "ms": 3557,
+      "text": "What would you like to have?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11590,
+        "output_tokens": 76
+      },
+      "steps": 2,
+      "question": {
+        "question": "What would you like to have?",
+        "options": [
+          "Idli Sambar (Combo) · Chaat Hub 1 · Rs 343 · rated 4.7 · 47 min",
+          "Jeera Rice (Large) · Tadka Cafe 73 · Rs 341 · rated 4.6 · 23 min",
+          "Jeera Rice · Dosa Co 25 · Rs 272 · rated 3.6 · 24 min",
+          "Idli Sambar · Sweet Corner 85 · Rs 409 · rated 4.6 · 22 min"
+        ]
+      }
+    },
+    {
+      "user": "Idli Sambar (Combo) · Chaat Hub 1 · Rs 343 · rated 4.7 · 47 min",
+      "status": 200,
+      "wall_ms": 13630,
+      "throttle_ms": 8690,
+      "ms": 4940,
+      "text": "I have added 1 portion of Idli Sambar (Combo) for Rs 343 with a 47-minute ETA. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16197,
+        "output_tokens": 71
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 343,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0011"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 136,
+      "throttle_ms": 0,
+      "ms": 136,
+      "text": "Order placed with Chaat Hub 1: Rs 343, arriving in about 47 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "99774c58-9d06-494d-a812-96050846f565",
+        "total_rupees": 343
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 29963,
+      "throttle_ms": 16739,
+      "ms": 13224,
+      "text": "Your order is currently being prepared and is expected to arrive in about 43 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10298,
+        "output_tokens": 28
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:50:58.012Z"
+}

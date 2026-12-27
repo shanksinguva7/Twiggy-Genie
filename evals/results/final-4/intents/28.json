@@ -1,0 +1,143 @@
+{
+  "id": 28,
+  "text": "a vegetarian dinner without dairy under 350",
+  "profile": {
+    "diet": "veg",
+    "allergens": [
+      "dairy"
+    ],
+    "city": "Hyderabad"
+  },
+  "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 138,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "70d7fd01-8e59-4474-8f5c-8038dcb0d270",
+      "restaurant_id": "R076",
+      "total_rupees": 286,
+      "lines": [
+        {
+          "dish_id": "D1884",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "a vegetarian dinner without dairy under 350",
+      "status": 200,
+      "wall_ms": 11018,
+      "throttle_ms": 3800,
+      "ms": 7218,
+      "text": "Which of these vegetarian, dairy-free options under 350 would you like?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 11631,
+        "output_tokens": 94
+      },
+      "steps": 2,
+      "question": {
+        "question": "Which of these vegetarian, dairy-free options under 350 would you like?",
+        "options": [
+          "Veg Dum Biryani (Special) · Tiffin Express 76 · Rs 286 · rated 4.7 · 34 min",
+          "Millet Khichdi · Spice House 94 · Rs 322 · rated 4 · 31 min",
+          "Veg Dum Biryani (Special) · Royal Corner 4 · Rs 228 · rated 4.1 · 29 min",
+          "Veg Dum Biryani (Large) · Masala Point 100 · Rs 228 · rated 3.9 · 15 min"
+        ]
+      }
+    },
+    {
+      "user": "Veg Dum Biryani (Special) · Tiffin Express 76 · Rs 286 · rated 4.7 · 34 min",
+      "status": 200,
+      "wall_ms": 25994,
+      "throttle_ms": 22384,
+      "ms": 3610,
+      "text": "I have added 1 portion of Veg Dum Biryani (Special) for Rs 286 with an ETA of 34 minutes. Would you like to place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 16389,
+        "output_tokens": 75
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 286,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D1884"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 110,
+      "throttle_ms": 0,
+      "ms": 110,
+      "text": "Order placed with Tiffin Express 76: Rs 286, arriving in about 34 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "70d7fd01-8e59-4474-8f5c-8038dcb0d270",
+        "total_rupees": 286
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 11139,
+      "throttle_ms": 8715,
+      "ms": 2424,
+      "text": "Your order has been accepted and is being prepared, with an ETA of 33 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 10388,
+        "output_tokens": 29
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:45:02.570Z"
+}

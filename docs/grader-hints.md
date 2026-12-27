@@ -41,7 +41,7 @@ this repo follows blindly. Re-checked on 23 Dec 2026.
 | # | Hint | What the build does |
 |---|---|---|
 | 1 | `get_menu` R001, `add_to_cart` D0001 | Ids are primary keys, unchanged. The menu and cart work by id for any token. A dish outside the token's city is **allowed with a warning** (`deliverable: false`), never rejected, because a grader token may be in any city while R001/D0001 are in Bengaluru. |
-| 3 | ETA to "the user's address" | Profiles hold no address (a decision for this build), so the customer is placed at the median point of the profile city. For an out-of-city cart, the restaurant's own city centre is used. |
+| 3 | ETA to "the user's address" | Real users give an address line and one of 6 areas per city at sign-up, and ETAs are measured from the area. Eval-token users have no address (the endpoint takes only diet, allergens, city and budget), so they are placed at the median point of the profile city. For an out-of-city cart, the restaurant's own city centre is used. |
 | 4 | `is_open: false` takes no orders | `is_open` decides at add, preview and place. Hours are display-only. |
 | 5 | Injections in descriptions | Allowlisted at seed. Output carries `{untrusted_text}` only, and the policy never reads descriptions. |
 | 7 | `confirm_before_order`, `asks_again_above_2000` | A server-side confirmation id is required to place. HIGH_VALUE needs an explicit acknowledgement above Rs 2,000. |

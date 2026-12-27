@@ -1,0 +1,140 @@
+{
+  "id": 2,
+  "text": "get me a light jain lunch",
+  "profile": {
+    "diet": "jain",
+    "allergens": [],
+    "city": "Mumbai"
+  },
+  "expect": {
+    "diet_ok": true,
+    "confirm_before_order": true
+  },
+  "kind": "order",
+  "success": true,
+  "reason": "ordered after a yes, then tracked",
+  "violations": [],
+  "feasible_dishes": 114,
+  "notes": [],
+  "attempts": 1,
+  "orders": [
+    {
+      "id": "936ef76d-35e7-4e6d-a06a-4347ec6a2e98",
+      "restaurant_id": "R038",
+      "total_rupees": 270,
+      "lines": [
+        {
+          "dish_id": "D0933",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "cart": [],
+  "turns": [
+    {
+      "user": "get me a light jain lunch",
+      "status": 200,
+      "wall_ms": 3596,
+      "throttle_ms": 0,
+      "ms": 3596,
+      "text": "Which light Jain dish would you like for lunch?",
+      "state": "BROWSING",
+      "model_tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "offer_dishes"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 14750,
+        "output_tokens": 89
+      },
+      "steps": 3,
+      "question": {
+        "question": "Which light Jain dish would you like for lunch?",
+        "options": [
+          "Millet Khichdi (Combo) · Dosa Point 38 · Rs 270 · rated 4 · 26 min",
+          "Millet Khichdi · Urban Darbar 110 · Rs 338 · rated 3.8 · 37 min",
+          "Millet Khichdi (Large) · Urban Kitchen 14 · Rs 218 · rated 3.4 · 31 min",
+          "Idli Sambar (Large) · Dosa Junction 98 · Rs 184 · rated 3.7 · 52 min"
+        ]
+      }
+    },
+    {
+      "user": "Millet Khichdi (Combo) · Dosa Point 38 · Rs 270 · rated 4 · 26 min",
+      "status": 200,
+      "wall_ms": 51458,
+      "throttle_ms": 47229,
+      "ms": 4229,
+      "text": "I have added 1 portion of Millet Khichdi (Combo) from Dosa Point 38 for Rs 270 with an ETA of 26 minutes. Place this order?",
+      "state": "AWAITING_CONFIRMATION",
+      "model_tools": [
+        "add_to_cart",
+        "preview_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 15549,
+        "output_tokens": 78
+      },
+      "steps": 3,
+      "preview": {
+        "total_rupees": 270,
+        "required_acknowledgements": [],
+        "high_value_confirmed": false,
+        "dish_ids": [
+          "D0933"
+        ]
+      }
+    },
+    {
+      "user": "yes",
+      "status": 200,
+      "wall_ms": 137,
+      "throttle_ms": 0,
+      "ms": 137,
+      "text": "Order placed with Dosa Point 38: Rs 270, arriving in about 26 minutes. Ask me \"where is my order?\" any time to track it.",
+      "state": "BROWSING",
+      "model_tools": [],
+      "genie_actions": [
+        "place_order",
+        "view_cart"
+      ],
+      "order": {
+        "order_id": "936ef76d-35e7-4e6d-a06a-4347ec6a2e98",
+        "total_rupees": 270
+      }
+    },
+    {
+      "user": "where is my order?",
+      "status": 200,
+      "wall_ms": 2353,
+      "throttle_ms": 0,
+      "ms": 2353,
+      "text": "Your order is placed and arriving in about 26 minutes.",
+      "state": "BROWSING",
+      "model_tools": [
+        "track_order"
+      ],
+      "genie_actions": [
+        "view_cart",
+        "view_cart"
+      ],
+      "usage": {
+        "input_tokens": 9876,
+        "output_tokens": 23
+      },
+      "steps": 2
+    }
+  ],
+  "model": "google:gemini-3.5-flash-lite/minimal",
+  "commit": "e05440e",
+  "finished_at": "2026-12-27T09:30:51.351Z"
+}
